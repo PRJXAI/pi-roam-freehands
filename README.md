@@ -1,5 +1,7 @@
 # Freehands 1.6.0
 
+[![CI](https://github.com/PRJXAI/pi-roam-freehands/actions/workflows/ci.yml/badge.svg)](https://github.com/PRJXAI/pi-roam-freehands/actions/workflows/ci.yml) · [MIT](LICENSE) · [Release notes](freehands/CHANGELOG.md)
+
 Two icons inside the message box, beside **Send**, let you speak to the current session’s agent:
 
 - **Record** (microphone) captures one voice note. Listen back and edit its transcript before you choose **Send to Pi**.
@@ -11,13 +13,40 @@ Both modes address the agent even in a chat between people. Transcription can be
 
 [Setup, controls and API examples](freehands/README.md) · [Guida in italiano](freehands/docs/italiano.md)
 
-## Install on your Pi
+## Install with Pi Roam
 
-1. Keep this checkout on the machine running Pi Roam (target: 1.12.0). As the Pi owner, open **This Pi → Plugins → Add plugin**.
-2. In **Source**, enter the full path to the inner `freehands/` folder containing `plugin.json`, not the checkout root. Choose **Look up**, review the source and dependencies, then **Install**. Alternatively, run `pi-roam plugin install "$PWD/freehands"` from the checkout root and review the prompt. No npm install is needed for use.
-3. Check that Freehands is enabled. Review pending changes before **Apply**. Follow [Required setup](freehands/README.md#required-setup) under **Plugins → Freehands** to build and install the local Rust service `prxjai.voice.speech` with `node install-speech.mjs` and cache the verified Parakeet model. The previous Apple Silicon MLX Whisper path is still available when Rust is not installed. Freehands never downloads it during use. No Apple language packs, Codex login or voice API key are needed for **Record** or **Talk to Pi**.
+On the computer running **Pi Roam 1.12.x**, start Pi, then run this as its owner with Git and the `pi-roam` CLI on your PATH:
 
-Use the local app or Chrome on Pi’s machine as the owner, at Pi’s actual localhost port without a tunnel or port forwarding. Open an existing, unarchived conversation with **Read** and **Send** access.
+```sh
+pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v1.6.0
+```
+
+Review the source and permissions at the prompt. Pi installs and enables **Freehands** from the tagged Git repository. The root `package.json` points Pi to [freehands/plugin.json](freehands/plugin.json) via `chord.plugins`. No manual copy, npm publish or separate checkout is needed. If you already installed a local copy, remove that source first to avoid a duplicate plugin name.
+
+### Enable local speech
+
+Plugin installation **does not** run a compiler, download recognition models or start recording. For **Record** and **Talk to Pi**, install the speech service once unless you already have a compatible local backend. On macOS or Linux, use the same OS account, Node.js 26.15.1+, stable Rust/Cargo (1.98.1+), a native linker and curl. Review the [installer](install-speech.mjs) and [model terms](speech/THIRD-PARTY-NOTICES.md) first. This finds Pi’s installed copy and runs its installer:
+
+```sh
+sources=$(pi-roam paths --json | node -p 'JSON.parse(require("fs").readFileSync(0)).sources') &&
+repo=$(pi-roam plugin sources --json | node -p 'JSON.parse(require("fs").readFileSync(0)).sources.find(s => s.running?.url === "https://github.com/PRJXAI/pi-roam-freehands" && s.state.kind === "ready" && s.plugins.includes("mauromedda.freehands")).repository') &&
+cd "$sources/$repo" &&
+node install-speech.mjs
+```
+
+This builds the service and downloads the pinned Parakeet GGUF (~740 MB, CC BY 4.0). To use an existing matching file, append its absolute path to the last command. No Codex login or voice API key is required. See [setup](freehands/README.md#required-setup) for the alternative MLX backend on Apple Silicon.
+
+### Verify or remove
+
+Run `pi-roam plugin list` and check that `mauromedda.freehands` is loaded. Open an existing unarchived conversation with **Read** and **Send** access as the local owner (Pi app or Chrome on Pi’s localhost port). Look for the microphone and waveform beside **Send**. Record additionally needs Pi’s Files plugin.
+
+The command pins v1.6.0. To switch tags, close calls, remove the old source and install the new tag. To follow the default branch instead, omit `@v1.6.0` and use `pi-roam plugin update https://github.com/PRJXAI/pi-roam-freehands`. To uninstall:
+
+```sh
+pi-roam plugin remove https://github.com/PRJXAI/pi-roam-freehands
+```
+
+Removal leaves the local service, models and any chat uploads in place. See the [guide](freehands/README.md#required-setup) for cleanup.
 
 ## Local speech engine
 
@@ -59,10 +88,19 @@ Use Node.js 26.15.1 or later and Chrome or Chromium (`CHROMIUM_BIN` if needed). 
 npm ci --ignore-scripts
 npm run format
 npm run check
+npm run test:install
 npm test
 npm run test:page
 ```
 
+[CI](.github/workflows/ci.yml) checks a fresh npm install, the real CLI against a disposable Git mirror of HEAD and an isolated Pi, browser and component tests on Apple Silicon, plus locked Rust tests, formatting, Clippy and notice regeneration on Linux. No microphones, API keys or large models are needed. `test:install` requires a Git checkout and tests its committed revision; the other checks run against the working tree.
+
 With stable Rust installed, run `npm run speech:test` for service tests. After explicit service installation and `npm ci`, run `npm run speech:bench -- /path/to/en.pcm /path/to/it.pcm 3` for the local Pi RPC benchmark using short generated English and Italian clips (16 kHz mono signed PCM16 LE). It uses an isolated server, checks one final per utterance and reports ready, full-clip, paced frame and post-pause timings separately. No audio is sent to an agent.
 
-`format` writes Biome changes. `check` runs TypeScript, Biome and Pi Roam’s plugin validator. Run both test suites with isolated fixtures and synthetic media. Both measure that the icons stand inside Pi’s message box beside **Send**, wide and narrow. Set `FREEHANDS_SHOTS` to a folder to have `npm test` save a screenshot of each state there. Never use real credentials, a personal Pi server or live providers for tests. The installable source is `freehands/`; the root package and test harness are for development.
+`format` writes Biome changes. `check` runs TypeScript, Biome and Pi Roam’s plugin validator. Run both test suites with isolated fixtures and synthetic media. Both measure that the icons stand inside Pi’s message box beside **Send**, wide and narrow. Set `FREEHANDS_SHOTS` to a folder to have `npm test` save a screenshot of each state there. Never use real credentials, a personal Pi server or live providers for tests. The plugin lives in `freehands/`; the repository root supplies the discovery metadata and local speech installer.
+
+## License
+
+Freehands’ original code and documentation are available under the [MIT License](LICENSE). Keep that license and the applicable [third-party notices](speech/THIRD-PARTY-NOTICES.md) with copies. Adapted pi-roam-voice code and the embedded Silero VAD weights retain their own MIT notices. This source release contains no prebuilt executable, Parakeet or Whisper weights, Supertonic models, or proprietary voices. Parakeet is a separate download under **CC BY 4.0**, not MIT.
+
+Pi Roam, npm development packages, optional Python/MLX components and model files are obtained separately and retain their own terms. Browser/OS voices, Codex and external services are not licensed by this project. Check their terms before use or redistribution.

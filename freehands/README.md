@@ -19,7 +19,12 @@ Install once per Pi (see **Install or update**). Sign in as the **Pi owner** on 
 
 **Recommended for Record and Talk to Pi:** install `prxjai.voice.speech` as the account running Pi. From the trusted project root (not the inner `freehands/` folder), with Node 26, current stable Rust/Cargo, a native compiler and curl:
 
+Use the GitHub copy installed by Pi with the commands below. If you are already in the project root, run only the last line.
+
 ```sh
+sources=$(pi-roam paths --json | node -p 'JSON.parse(require("fs").readFileSync(0)).sources') &&
+repo=$(pi-roam plugin sources --json | node -p 'JSON.parse(require("fs").readFileSync(0)).sources.find(s => s.running?.url === "https://github.com/PRJXAI/pi-roam-freehands" && s.state.kind === "ready" && s.plugins.includes("mauromedda.freehands")).repository') &&
+cd "$sources/$repo" &&
 node install-speech.mjs
 ```
 
@@ -27,7 +32,7 @@ This explicit step builds the Rust CPU service and downloads NVIDIA Parakeet TDT
 
 The first local request can take several seconds before the mic opens. The service accepts one local session at a time, resets speech state between calls and exits after ten minutes idle. It uses private pipes, no network listener, telemetry or audio files. Models stay in `~/.local/share/pi-roam-freehands/prxjai.voice.speech/` until removed. A damaged installation stops local speech; it never switches to a remote service. To uninstall, disable the plugin and remove only that service directory.
 
-**Alternative: existing Apple Silicon setup.** Only if the Rust installation is absent, Freehands uses MLX Whisper large-v3-turbo on macOS with Apple Silicon. You need `uv` and Homebrew Python 3.12, not Apple language packs, Codex or a voice API. As the account running Pi, run these commands from the checkout root. The last command downloads the pinned Hugging Face model during setup:
+**Alternative: existing Apple Silicon setup.** Only if the Rust installation is absent, Freehands uses MLX Whisper large-v3-turbo on macOS with Apple Silicon. Use macOS 15+ with `uv` and Homebrew Python 3.12, not Apple language packs, Codex or a voice API. As the account running Pi, run these commands from the checkout root. The last command downloads the [MLX conversion](https://huggingface.co/mlx-community/whisper-large-v3-turbo/tree/a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb) of [OpenAI Whisper](https://github.com/openai/whisper#license). Review its terms separately; Freehands does not redistribute the weights or Python packages.
 
 ```sh
 uv venv --python /opt/homebrew/bin/python3.12 "$HOME/.local/share/pi-roam-freehands/whisper-v1"
@@ -144,6 +149,14 @@ Freehands does not approve work.
 
 ## Install or update
 
-As the owner, keep a trusted checkout on Pi’s machine. In **This Pi → Plugins → Add plugin → Source**, enter the full path to the inner `freehands/` folder containing `plugin.json`. Choose **Look up**, review the source and dependencies, then **Install**. Alternatively, run `pi-roam plugin install "$PWD/freehands"` from the checkout root and review the prompt. No npm install is needed.
+With Pi Roam 1.12.x running, use Git and the CLI on Pi’s machine as its owner:
 
-Keep the folder in place. After updates review pending changes before **Apply**. Check Freehands is enabled and loaded under **Plugins → Freehands**. Disable it to hide the voice controls or remove its source to uninstall. Revoke microphone access separately.
+```sh
+pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v1.6.0
+```
+
+Review the prompt. Remove any existing folder source first: Pi cannot load two plugins with the same name. Check that `pi-roam plugin list` shows `mauromedda.freehands` loaded. No npm install is needed. For Record and Talk to Pi, also complete **Required setup**. Plugin installation does not download the recognition model.
+
+This command pins version 1.6.0. To change tags, close calls, run `pi-roam plugin remove https://github.com/PRJXAI/pi-roam-freehands` and install the new tag. Without a tag, follow the default branch with `pi-roam plugin update https://github.com/PRJXAI/pi-roam-freehands`. Removal leaves models, uploaded files and microphone permissions in place.
+
+Original Freehands code is [MIT licensed](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.6.0/LICENSE). [Third-party components](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.6.0/speech/THIRD-PARTY-NOTICES.md) keep their own terms.

@@ -17,7 +17,12 @@ Installa il plugin una sola volta per Pi (vedi **Installazione e aggiornamenti**
 
 **Scelta consigliata per Registra e Parla con Pi:** installa `prxjai.voice.speech` con l’utente che esegue Pi. Dalla cartella principale del progetto affidabile (non dalla sottocartella `freehands/`), con Node 26, Rust/Cargo stabile aggiornato, compilatore nativo e curl:
 
+Per usare direttamente la copia installata da GitHub, esegui questi comandi dallo stesso account. Se usi già la cartella del progetto, basta l’ultima riga.
+
 ```sh
+sources=$(pi-roam paths --json | node -p 'JSON.parse(require("fs").readFileSync(0)).sources') &&
+repo=$(pi-roam plugin sources --json | node -p 'JSON.parse(require("fs").readFileSync(0)).sources.find(s => s.running?.url === "https://github.com/PRJXAI/pi-roam-freehands" && s.state.kind === "ready" && s.plugins.includes("mauromedda.freehands")).repository') &&
+cd "$sources/$repo" &&
 node install-speech.mjs
 ```
 
@@ -25,7 +30,7 @@ Questo comando compila il servizio Rust per CPU e scarica da Hugging Face NVIDIA
 
 Al primo avvio possono servire alcuni secondi prima che si apra il microfono. Il servizio accetta una sessione locale alla volta, azzera lo stato vocale tra le chiamate e si chiude dopo dieci minuti di inattività. Comunica tramite pipe private, senza porte di rete, telemetria o salvataggio dell’audio. I modelli restano in `~/.local/share/pi-roam-freehands/prxjai.voice.speech/`. Un’installazione danneggiata blocca la voce locale; non si passa a servizi remoti. Per disinstallare il servizio disattiva il plugin e rimuovi solo quella cartella.
 
-**Alternativa per Apple Silicon.** Solo se l’installazione Rust è assente, Freehands usa MLX Whisper large-v3-turbo su un Mac con chip Apple Silicon. Servono `uv` e Python 3.12 di Homebrew. Non servono pacchetti linguistici Apple, Codex o un’API vocale. Con l’utente che esegue Pi, lancia questi comandi dalla cartella principale del progetto. L’ultimo scarica la versione richiesta del modello da Hugging Face:
+**Alternativa per Apple Silicon.** Solo se l’installazione Rust è assente, Freehands usa MLX Whisper large-v3-turbo su un Mac con chip Apple Silicon. Servono macOS 15 o successivo, `uv` e Python 3.12 di Homebrew. Non servono pacchetti linguistici Apple, Codex o un’API vocale. Con l’utente che esegue Pi, lancia questi comandi dalla cartella principale del progetto. L’ultimo scarica la [conversione MLX](https://huggingface.co/mlx-community/whisper-large-v3-turbo/tree/a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb) di [OpenAI Whisper](https://github.com/openai/whisper#license). Controlla separatamente le condizioni di utilizzo: Freehands non ridistribuisce i pesi o i pacchetti Python.
 
 ```sh
 uv venv --python /opt/homebrew/bin/python3.12 "$HOME/.local/share/pi-roam-freehands/whisper-v1"
@@ -136,6 +141,14 @@ Controlla lo stato del plugin, l’accesso locale come proprietario, i permessi 
 
 ## Installazione e aggiornamenti
 
-Sul computer che esegue Pi Roam conserva una copia affidabile del progetto. Apri **This Pi → Plugins → Add plugin**. In **Source** inserisci il percorso completo della sottocartella `freehands/` che contiene `plugin.json`. Scegli **Look up**, verifica la fonte e le dipendenze (`pi.transcript`, `pi.sessions`, `pi.harness`, `pi.layout`, `pi.files`), poi scegli **Install**. In alternativa esegui `pi-roam plugin install "$PWD/freehands"` dalla cartella principale del progetto e controlla la richiesta di conferma. Non serve npm.
+Con Pi Roam 1.12.x in esecuzione, usa Git e la CLI come proprietario sul computer di Pi:
 
-Mantieni la cartella al suo posto. Dopo gli aggiornamenti controlla le modifiche prima di scegliere **Apply**. Verifica che il plugin sia attivo e caricato in **Plugins → Freehands**. Disattivalo per nascondere i comandi vocali o rimuovi la fonte per disinstallarlo. Revoca separatamente l’accesso al microfono.
+```sh
+pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v1.6.0
+```
+
+Verifica la fonte e conferma. Se hai già installato Freehands da una cartella, rimuovi prima quella fonte: Pi non accetta due plugin con lo stesso nome. Controlla in `pi-roam plugin list` che `mauromedda.freehands` sia caricato. Non serve npm. Per parlare con Pi o registrare una nota completa anche la **Configurazione obbligatoria**. Il plugin non scarica modelli all’installazione.
+
+Il comando blocca la versione 1.6.0. Per cambiare versione, chiudi le chiamate, esegui `pi-roam plugin remove https://github.com/PRJXAI/pi-roam-freehands` e installa il nuovo tag. Senza tag, segui il ramo principale e puoi usare `pi-roam plugin update https://github.com/PRJXAI/pi-roam-freehands`. La rimozione non cancella i modelli, gli allegati o i permessi del microfono.
+
+Il codice originale di Freehands è distribuito con [licenza MIT](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.6.0/LICENSE). I [componenti di terzi](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.6.0/speech/THIRD-PARTY-NOTICES.md) mantengono le proprie licenze.

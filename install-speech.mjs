@@ -60,6 +60,7 @@ try {
 	await chmod(bin, 0o700);
 	await rm(target, { recursive: true });
 	await writeFile(`${bin}.sha256`, `${await digest(bin)}\n`);
+	await copyFile(join(import.meta.dirname, "LICENSE"), join(stage, "LICENSE"));
 	const notices = [
 		"THIRD-PARTY-NOTICES.md",
 		...(await readdir(join(source, "licenses"))).map((file) => join("licenses", file)),
@@ -78,7 +79,7 @@ try {
 		const path = await trusted(join(await trusted(join(dest, "models")), "parakeet"));
 		await verify(join(path, model));
 		await trusted(join(dest, "licenses"));
-		for (const path of notices) await rename(join(stage, path), join(dest, path));
+		for (const path of ["LICENSE", ...notices]) await rename(join(stage, path), join(dest, path));
 		// Never overwrite memory-mapped weights. A mixed executable/checksum pair fails closed.
 		await rename(bin, join(dest, name));
 		await rename(`${bin}.sha256`, join(dest, `${name}.sha256`));

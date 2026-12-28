@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { cp } from "node:fs/promises";
+import { cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { it } from "node:test";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/pi-roam/v1";
 import { DESKTOP, openPage, owner, PHONE } from "@earendil-works/pi-roam/v1/testing";
 
 it("shows required steps before Install and renders the setup guides after installing the local folder", async () => {
+	const { version } = JSON.parse(await readFile("package.json", "utf8"));
+	const command = `pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v${version}`;
 	const page = await openPage(
 		{
 			plugins: [],
@@ -49,6 +51,7 @@ it("shows required steps before Install and renders the setup guides after insta
 		const guide = await b.text(readme);
 		for (const step of [
 			"Required setup",
+			command,
 			"prxjai.voice.speech",
 			"node install-speech.mjs",
 			"Send to Pi",
@@ -77,6 +80,7 @@ it("shows required steps before Install and renders the setup guides after insta
 		const italian = await b.text(topic);
 		for (const step of [
 			"Configurazione obbligatoria",
+			command,
 			"prxjai.voice.speech",
 			"node install-speech.mjs",
 			"Registra",

@@ -1,9 +1,9 @@
 {
 	"name": "mauromedda-freehands",
 	"version": "1.6.0",
-	"description": "Local owner: open an existing conversation. Two icons beside Send: Live waveform → Talk to Pi hands-free, sends on pause. Record microphone → review, then send a WAV and transcript. Shared chat; Pi can use tools and incur costs. Optional separate Live call via Codex or a voice API. Setup: Plugins → Freehands.",
-	"private": true,
-	"license": "UNLICENSED",
+	"description": "Local owner: open an existing conversation. Two icons beside Send: Live waveform → Talk to Pi hands-free, sends on pause. Record microphone → review, then send a WAV and transcript. Shared chat; Pi can use tools and incur costs. Optional separate Live call via Codex or a voice API. Local speech requires separate setup: Plugins → Freehands.",
+	"license": "MIT",
+	"repository": "github:PRJXAI/pi-roam-freehands",
 	"keywords": [
 		"pi-roam-plugin"
 	],
@@ -28,6 +28,7 @@
 		"format": "biome check --write .",
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-concurrency=1 --test-timeout=90000 --test-force-exit \"test/*.test.ts\"",
+		"test:install": "node test/install-cli.mjs",
 		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=90000 --test-force-exit \"freehands/test/*.test.tsx\""
 	},
 	"chord": {

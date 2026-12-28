@@ -1,0 +1,59 @@
+name: CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    # The legacy Whisper fixture only runs on Apple Silicon.
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          architecture: arm64
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - name: Test plugin installation
+        run: |
+          HOME=$(mktemp -d "$RUNNER_TEMP/install.XXXXXXXX")
+          npm run test:install
+      - name: Run serial browser and component tests
+        env:
+          CHROMIUM_BIN: /Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing
+        run: |
+          test -x "$CHROMIUM_BIN"
+          HOME=$(mktemp -d "$RUNNER_TEMP/browser.XXXXXXXX")
+          npm test
+          HOME=$(mktemp -d "$RUNNER_TEMP/component.XXXXXXXX")
+          npm run test:page
+
+  speech:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: '1.98.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy --no-self-update
+      - name: Verify crate notices
+        run: |
+          cargo fetch --locked --manifest-path speech/Cargo.toml
+          git ls-files --error-unmatch speech/licenses/rust-crates.txt
+          python3 speech/tests/notices.py
+          git diff --exit-code -- speech/licenses/rust-crates.txt
+      - name: Check formatting, lint and run release tests
+        working-directory: speech
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --all-targets --release -- -D warnings
+          cargo test --locked --release
