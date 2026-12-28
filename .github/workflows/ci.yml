@@ -27,9 +27,17 @@ jobs:
           npm run test:install
       - name: Run serial browser and component tests
         env:
-          CHROMIUM_BIN: /Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing
+          TEST_CHROME: /Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing
         run: |
-          test -x "$CHROMIUM_BIN"
+          test -x "$TEST_CHROME"
+          # The two in-page WebRTC peers cannot resolve each other's mDNS
+          # candidates on hosted macOS. Extend Pi's flags in this test process only.
+          export CHROMIUM_BIN="$RUNNER_TEMP/fixture-chrome"
+          cat >"$CHROMIUM_BIN" <<'SH'
+          #!/bin/bash
+          exec "$TEST_CHROME" --use-fake-device-for-media-stream --disable-audio-output "${@/#--disable-features=/--disable-features=WebRtcHideLocalIpsWithMdns,}"
+          SH
+          chmod +x "$CHROMIUM_BIN"
           HOME=$(mktemp -d "$RUNNER_TEMP/browser.XXXXXXXX")
           npm test
           HOME=$(mktemp -d "$RUNNER_TEMP/component.XXXXXXXX")

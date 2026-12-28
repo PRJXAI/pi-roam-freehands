@@ -272,6 +272,8 @@ it("selects providers before capture, posts both voices to chat and keeps typed 
 		await press("[data-freehands-hangup]");
 		await b.wait("tracks[1].readyState==='ended'");
 		await b.size(PHONE);
+		// Resizing Chromium returns before Pi replaces the sidebar with its phone drawer.
+		await b.settled("[data-coding-rail-open]");
 		await b.colorScheme("dark");
 		await b.settled(voice);
 		await placed(b, "narrow-idle");

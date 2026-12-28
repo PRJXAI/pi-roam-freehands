@@ -226,9 +226,11 @@ it(
 				),
 			);
 			await b.click("[data-freehands-hangup]");
-			await b.wait("window.uploadAborted===true");
+			await b.wait("window.uploadAborted===true && !document.querySelector('[data-freehands-review]')");
 			await b.evaluate("window.holdUpload=false");
 			await b.size(PHONE);
+			// Resizing Chromium returns before Pi replaces the sidebar with its phone drawer.
+			await b.settled("[data-coding-rail-open]");
 			await b.colorScheme("light");
 			await recordNote(4, "narrow");
 			// A narrow window's drawer closes by going back, which closes Pi's popups. The review stays.
