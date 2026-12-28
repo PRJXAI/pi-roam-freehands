@@ -1,0 +1,104 @@
+/* In Pi's composer controls, beside Send: that row's gap and no box of its own. */
+.bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-control-gap-small);
+	min-inline-size: 0;
+	margin: 0;
+	border: 0;
+	padding: 0;
+}
+/* A state as large as the icon buttons beside it. */
+.state {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: var(--semantic-dimension-space-control-gap-small);
+	min-inline-size: var(--semantic-dimension-size-medium);
+	block-size: var(--semantic-dimension-size-medium);
+	color: var(--semantic-color-icon-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+.state svg {
+	flex: none;
+	inline-size: var(--semantic-dimension-size-icon);
+	block-size: var(--semantic-dimension-size-icon);
+}
+.state:is([data-phase="listening"], [data-phase="callActive"], [data-phase="hearing"]) {
+	color: var(--semantic-color-icon-positive);
+}
+.state[data-phase="recording"] {
+	color: var(--semantic-color-icon-negative);
+}
+.state[data-phase="unclear"] {
+	color: var(--semantic-color-icon-warning);
+}
+.timer {
+	font-variant-numeric: tabular-nums;
+}
+/* Read by assistive technology only. */
+.hidden {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.still {
+	display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.moving {
+		display: none;
+	}
+	.still {
+		display: initial;
+	}
+}
+.review {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+.review textarea {
+	min-block-size: 3lh;
+	max-block-size: 8lh;
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+.actions > :first-child {
+	margin-inline-end: auto;
+}
+/* Above the icons: the provider choices, the review or a failure. */
+.panel {
+	border-radius: var(--semantic-dimension-radius-large);
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	inline-size: max-content;
+	max-inline-size: min(22rem, 100vw - 2rem);
+	max-block-size: min(80dvh, var(--available-height, 80dvh));
+	overflow: auto;
+	padding: var(--semantic-dimension-space-padding-medium);
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+.panel [data-selectable] {
+	-webkit-user-select: text;
+	user-select: text;
+}
+.hint,
+.panel p:not([role="alert"]) {
+	margin: 0;
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+	overflow-wrap: anywhere;
+}

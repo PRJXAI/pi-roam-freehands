@@ -1,0 +1,44 @@
+# prxjai.voice.speech — third-party notices
+
+Keep these notices and the `licenses/` directory with distributed binaries.
+
+## pi-roam-voice
+
+The CPU inference crate `speech-engine` comes from [Mario Zechner's pi-roam-voice](https://github.com/badlogic/pi-roam-voice/tree/3f6ba0f8657dcfe75f9c5135968b4db49070acfe/speech),
+commit `3f6ba0f8657dcfe75f9c5135968b4db49070acfe`, pinned by Cargo. The same
+commit provided `speech/crates/server/src/{vad,segmenter,voicelike}.rs`,
+`tests/fixtures/voicelike.json` (probabilities only here), and the Silero asset.
+Copyright (c) 2026 Mario Zechner, [MIT](licenses/pi-roam-voice-MIT.txt).
+
+Adaptations here: fixed endpoint settings, discard on overflow or completed
+turn, preview from the detector's buffer, and self-contained tests of the
+synthetic scene. Only `load_stt` is used. This is a separate pipe service,
+not the upstream server; it neither ships nor uses any voice synthesis model.
+
+## Silero VAD 6.3
+
+Copyright (c) 2020-present Silero Team, [MIT](licenses/silero-vad-MIT.txt).
+The [v6.3](https://github.com/snakers4/silero-vad/tree/v6.3) 16 kHz network
+weights are embedded as `assets/silero.bin`, in the plain-number layout
+prepared by pi-roam-voice. SHA-256:
+`215c9574948dc2f76aa2bcf4abf1a75f3d41e12fb9ffda61a43aaea22508aa36`.
+
+## Parakeet TDT 0.6B v3 (not included)
+
+[Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+by NVIDIA Corporation is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+([license text](licenses/CC-BY-4.0.txt)). Changed by [handy-computer](https://huggingface.co/handy-computer)
+for [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp): converted
+NVIDIA revision `6d590f7` to GGUF, quantized to 8 bits. We use this community
+[Q8_0 conversion](https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf/tree/d8d8c32cb2017c57e5307767343e97870f8a7f53)
+unchanged. No warranty (license section 5); no NVIDIA endorsement is implied.
+
+## Text language identification and Rust crates
+
+[rust-py3langid](https://github.com/markusmobius/rust-py3langid) includes the
+py3langid language identification model. Copyright (c) 2011 Marco Lui,
+2021 Adrien Barbaresi, 2026 Ilya Pyshkin. Original research by Marco Lui
+and Tim Baldwin. The BSD-3-Clause notice and the notices for the remaining
+Cargo dependencies, including Unicode data, are in
+[licenses/rust-crates.txt](licenses/rust-crates.txt). After a lockfile change,
+run `cargo fetch --locked` and `python3 tests/notices.py` from this directory.

@@ -1,0 +1,19 @@
+[package]
+name = "freehands-speech"
+version = "0.1.1"
+edition = "2024"
+rust-version = "1.98.1"
+publish = false
+
+[dependencies]
+anyhow = "1"
+memmap2 = "0.9"
+rust-py3langid = "0.4.1"
+serde_json = "1"
+sha2 = "0.11"
+speech-engine = { git = "https://github.com/badlogic/pi-roam-voice", rev = "3f6ba0f8657dcfe75f9c5135968b4db49070acfe" }
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
