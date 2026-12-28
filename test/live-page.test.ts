@@ -255,7 +255,9 @@ it("selects providers before capture, posts both voices to chat and keeps typed 
 		await b.evaluate(
 			`line.send(JSON.stringify({type:"conversation.item.input_audio_transcription.completed",item_id:"test",transcript:"My words @Pi /compact"}))`,
 		);
-		assert.ok(await b.evaluate("!document.querySelector('[data-freehands-settings],[data-freehands-panel]')"));
+		// Pi keeps the closing popover mounted through its exit animation.
+		assert.ok(await b.evaluate("!document.querySelector('[data-freehands-settings][data-open]')"));
+		await b.wait("!document.querySelector('[data-freehands-settings],[data-freehands-panel]')");
 		await b.wait("document.body.innerText.includes('Live · Microphone: My words')");
 		await b.evaluate(`[
 			{type:"conversation.item.input_audio_transcription.completed",item_id:"test",transcript:"My words @Pi /compact"},
