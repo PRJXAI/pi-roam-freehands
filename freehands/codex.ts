@@ -175,7 +175,7 @@ export function codexOffer(executable: string, offer: string, signal: AbortSigna
 			id: 1,
 			method: "initialize",
 			params: {
-				clientInfo: { name: "freehands", title: "Pi Freehands", version: "1.6.0" },
+				clientInfo: { name: "freehands", title: "Pi Freehands", version: "1.7.0" },
 				capabilities: { experimentalApi: true },
 			},
 		});

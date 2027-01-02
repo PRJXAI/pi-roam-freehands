@@ -1,4 +1,4 @@
-# Freehands 1.7.0-rc.1
+# Freehands 1.7.0
 
 [![CI](https://github.com/PRJXAI/pi-roam-freehands/actions/workflows/ci.yml/badge.svg)](https://github.com/PRJXAI/pi-roam-freehands/actions/workflows/ci.yml) · [MIT](LICENSE) · [Release notes](freehands/CHANGELOG.md)
 
@@ -13,16 +13,12 @@ Both modes address the agent even in a chat between people. Transcription can be
 
 [Setup, controls and API examples](freehands/README.md) · [Guida in italiano](freehands/docs/italiano.md)
 
-## Preview: native microphone in Pi Roam for Mac
-
-The preview adds opt-in native capture for **Record** and **Talk to Pi** on the official Mac app. The stable v1.6.0 tag below still uses WebKit. From this checkout run `pi-roam plugin install .` (unless already installed from this folder), set up Rust speech with `node install-speech.mjs`, then build the separate helper with `node install-microphone.mjs`. Compare the first-use code on this Mac. The helper uses Core Audio via AVAudioEngine, never a network listener. See [pairing, permissions and removal](freehands/README.md#required-setup). Browsers and optional provider calls are unchanged.
-
 ## Install with Pi Roam
 
 On the computer running **Pi Roam 1.12.x**, start Pi, then run this as its owner with Git and the `pi-roam` CLI on your PATH:
 
 ```sh
-pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v1.6.0
+pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v1.7.0
 ```
 
 Review the source and permissions at the prompt. Pi installs and enables **Freehands** from the tagged Git repository. The root `package.json` points Pi to [freehands/plugin.json](freehands/plugin.json) via `chord.plugins`. No manual copy, npm publish or separate checkout is needed. If you already installed a local copy, remove that source first to avoid a duplicate plugin name.
@@ -40,17 +36,23 @@ node install-speech.mjs
 
 This builds the service and downloads the pinned Parakeet GGUF (~740 MB, CC BY 4.0). To use an existing matching file, append its absolute path to the last command. No Codex login or voice API key is required. See [setup](freehands/README.md#required-setup) for the alternative MLX backend on Apple Silicon.
 
+### Optional: native microphone in Pi Roam for Mac
+
+With the Rust speech service installed, the official Pi Roam app can use Core Audio instead of WebKit for **Record** and **Talk to Pi**. Close calls and run `node install-microphone.mjs` from the same directory as the speech installer. This requires Xcode Command Line Tools. The [installer](install-microphone.mjs) builds and signs the helper locally without opening the microphone.
+
+On first use, allow pairing only if you just clicked **Record** or **Live** and the six digits match on this Mac. Keep the Pi window in front. macOS controls microphone permission and can ask again. Browsers and separate provider calls still use their own capture. See [pairing, permissions and removal](freehands/README.md#required-setup).
+
 ### Verify or remove
 
 Run `pi-roam plugin list` and check that `mauromedda.freehands` is loaded. Open an existing unarchived conversation with **Read** and **Send** access as the local owner (Pi app or Chrome on Pi’s localhost port). Look for the microphone and waveform beside **Send**. Record additionally needs Pi’s Files plugin.
 
-The command pins v1.6.0. To switch tags, close calls, remove the old source and install the new tag. To follow the default branch instead, omit `@v1.6.0` and use `pi-roam plugin update https://github.com/PRJXAI/pi-roam-freehands`. To uninstall:
+The command pins v1.7.0. To switch tags, close calls, remove the old source and install the new tag. To follow the default branch instead, omit `@v1.7.0` and use `pi-roam plugin update https://github.com/PRJXAI/pi-roam-freehands`. To uninstall:
 
 ```sh
 pi-roam plugin remove https://github.com/PRJXAI/pi-roam-freehands
 ```
 
-Removal leaves the local service, models and any chat uploads in place. See the [guide](freehands/README.md#required-setup) for cleanup.
+Plugin removal leaves local helpers, pairing, models and any chat uploads in place. To remove the optional microphone helper and its pairing, run `node install-microphone.mjs --remove` before removing the plugin. See the [guide](freehands/README.md#required-setup) for cleanup.
 
 ## Local speech engine
 

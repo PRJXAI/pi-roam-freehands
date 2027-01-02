@@ -1,8 +1,8 @@
 # Freehands
 
-## [1.7.0-rc.1] - 2027-01-02
+## [1.7.0] - 2027-01-02
 
-- Record leaves a removable Voice.wav attachment inside the input. Click the filename to review and send. No automatic upload.
+- Record leaves a local **Voice.wav** attachment inside the input. Click **×** to discard it or the filename to review and send. Closing the preview keeps your edits. Your draft and other files stay separate. Nothing uploads until **Send to Pi**.
 - Optional macOS microphone companion for Live and Record. Pair once per owner sign-in in the official app; macOS permission is still required.
 - Capture stops for mute, playback and review. Live feeds the local Rust service without returning raw audio to the page. Browser and external calls keep WebRTC/WebKit capture.
 

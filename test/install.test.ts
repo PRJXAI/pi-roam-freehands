@@ -7,13 +7,8 @@ import { DESKTOP, openPage, owner, PHONE } from "@earendil-works/pi-roam/v1/test
 
 it("shows required steps before Install and renders the setup guides after installing the local folder", async () => {
 	const { version } = JSON.parse(await readFile("package.json", "utf8"));
-	// A checkout preview and the most recent published tag can differ.
-	const stable = await readFile("README.md", "utf8");
-	const command = stable.match(
-		/^pi-roam plugin install https:\/\/github\.com\/PRJXAI\/pi-roam-freehands@v[\d.]+$/m,
-	)?.[0];
-	assert.ok(command);
-	if (!version.includes("-")) assert.ok(command.endsWith(`@v${version}`));
+	const command = `pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v${version}`;
+	assert.ok((await readFile("README.md", "utf8")).split("\n").includes(command));
 	const page = await openPage(
 		{
 			plugins: [],
@@ -60,7 +55,8 @@ it("shows required steps before Install and renders the setup guides after insta
 			version,
 			command,
 			"node install-microphone.mjs --unpair",
-			"pi-roam plugin install .",
+			"node install-microphone.mjs --remove",
+			"Voice.wav",
 			"prxjai.voice.speech",
 			"node install-speech.mjs",
 			"Send to Pi",
@@ -92,7 +88,8 @@ it("shows required steps before Install and renders the setup guides after insta
 			version,
 			command,
 			"node install-microphone.mjs --unpair",
-			"pi-roam plugin install .",
+			"node install-microphone.mjs --remove",
+			"Voice.wav",
 			"prxjai.voice.speech",
 			"node install-speech.mjs",
 			"Registra",

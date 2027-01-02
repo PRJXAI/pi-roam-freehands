@@ -1,6 +1,6 @@
 # Freehands
 
-1.7.0-rc.1 · For Italian instructions, open **Italiano**.
+1.7.0 · For Italian instructions, open **Italiano**.
 
 Two icons inside the message box, beside **Send**, let you speak to the agent in your current session:
 
@@ -32,7 +32,7 @@ This explicit step builds the Rust CPU service and downloads NVIDIA Parakeet TDT
 
 The first local request can take several seconds before the mic opens. The service accepts one local session at a time, resets speech state between calls and exits after ten minutes idle. It uses private pipes, no network listener, telemetry or audio files. Models stay in `~/.local/share/pi-roam-freehands/prxjai.voice.speech/` until removed. A damaged installation stops local speech; it never switches to a remote service. To uninstall, disable the plugin and remove only that service directory.
 
-**Optional native microphone for the Mac app (1.7 preview).** In a trusted checkout of this preview, install the plugin with `pi-roam plugin install .` if you do not already use this checkout. The older v1.6.0 tag below does not include this option. After installing Rust speech, with the Xcode command line tools available and voice calls closed, run `node install-microphone.mjs` at the project root. This builds and locally signs a small Swift/Core Audio companion, `prxjai.voice.microphone`. Installation does not start capture.
+**Optional native microphone for the Mac app.** Install Rust speech first. With Xcode Command Line Tools available and calls closed, run `node install-microphone.mjs` in the same folder as `install-speech.mjs`. This builds and locally signs a small Swift/Core Audio companion, `prxjai.voice.microphone`. Installation does not start capture.
 
 1. In the official Pi Roam app on this Mac, click **Live** or **Record**. The first time, compare the six digits beside Send with the Mac prompt. Allow only if you just clicked and the codes match. macOS may also ask for microphone permission. Keep the Pi window in front. Declining stops the attempt; there is no automatic browser retry.
 2. Subsequent clicks from the same paired Pi sign-in use Core Audio instead of WebKit. macOS controls permission and may ask again after changes. Mute, playback and review stop hardware capture. Changing windows, leaving the conversation, typing or losing access ends capture. **Live** sends only recognized words to Pi. **Record** returns the stopped clip to this page for review; upload still needs **Send to Pi**. The helper does not save audio.
@@ -160,11 +160,11 @@ Freehands does not approve work.
 With Pi Roam 1.12.x running, use Git and the CLI on Pi’s machine as its owner:
 
 ```sh
-pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v1.6.0
+pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v1.7.0
 ```
 
 Review the prompt. Remove any existing folder source first: Pi cannot load two plugins with the same name. Check that `pi-roam plugin list` shows `mauromedda.freehands` loaded. No npm install is needed. For Record and Talk to Pi, also complete **Required setup**. Plugin installation does not download the recognition model.
 
-This command pins version 1.6.0. To change tags, close calls, run `pi-roam plugin remove https://github.com/PRJXAI/pi-roam-freehands` and install the new tag. Without a tag, follow the default branch with `pi-roam plugin update https://github.com/PRJXAI/pi-roam-freehands`. Removal leaves models, uploaded files and microphone permissions in place.
+This command pins version 1.7.0. To change tags, close calls, run `pi-roam plugin remove https://github.com/PRJXAI/pi-roam-freehands` and install the new tag. Without a tag, follow the default branch with `pi-roam plugin update https://github.com/PRJXAI/pi-roam-freehands`. Plugin removal leaves local helpers, pairing, models, uploaded files and microphone permissions in place. If needed, remove the microphone helper first (see **Required setup**).
 
-Original Freehands code is [MIT licensed](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.6.0/LICENSE). [Third-party components](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.6.0/speech/THIRD-PARTY-NOTICES.md) keep their own terms.
+Original Freehands code is [MIT licensed](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.7.0/LICENSE). [Third-party components](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.7.0/speech/THIRD-PARTY-NOTICES.md) keep their own terms.

@@ -1,4 +1,4 @@
-# Freehands 1.7.0-rc.1 · Italiano
+# Freehands 1.7.0 · Italiano
 
 Due icone dentro la casella dei messaggi, accanto al pulsante di invio di Pi (**Send**), ti permettono di parlare con l’agente della sessione corrente:
 
@@ -30,7 +30,7 @@ Questo comando compila il servizio Rust per CPU e scarica da Hugging Face NVIDIA
 
 Al primo avvio possono servire alcuni secondi prima che si apra il microfono. Il servizio accetta una sessione locale alla volta, azzera lo stato vocale tra le chiamate e si chiude dopo dieci minuti di inattività. Comunica tramite pipe private, senza porte di rete, telemetria o salvataggio dell’audio. I modelli restano in `~/.local/share/pi-roam-freehands/prxjai.voice.speech/`. Un’installazione danneggiata blocca la voce locale; non si passa a servizi remoti. Per disinstallare il servizio disattiva il plugin e rimuovi solo quella cartella.
 
-**Microfono nativo opzionale per l’app Mac (anteprima 1.7).** Da una copia affidabile di questa anteprima, installa il plugin con `pi-roam plugin install .` se non usi già la stessa cartella. Il tag v1.6.0 indicato sotto non contiene questa opzione. Dopo aver installato il servizio Rust, con gli strumenti da riga di comando di Xcode e le chiamate chiuse, esegui `node install-microphone.mjs` dalla cartella principale. Il comando compila e firma localmente il componente Swift/Core Audio `prxjai.voice.microphone`, senza accendere il microfono.
+**Microfono nativo opzionale per l’app Mac.** Installa prima il servizio Rust. Con gli strumenti da riga di comando di Xcode disponibili e le chiamate chiuse, esegui `node install-microphone.mjs` nella stessa cartella di `install-speech.mjs`. Il comando compila e firma localmente il componente Swift/Core Audio `prxjai.voice.microphone`, senza accendere il microfono.
 
 1. Nell’app ufficiale Pi Roam su questo Mac fai clic su **Live** o **Registra**. La prima volta confronta le sei cifre accanto al pulsante di invio con quelle della finestra del Mac. Consenti solo se hai appena fatto clic e i codici coincidono. Anche macOS può chiedere il permesso. Tieni la finestra di Pi in primo piano. Un rifiuto interrompe il tentativo senza riprovare con WebKit.
 2. I clic successivi con lo stesso accesso abbinato usano Core Audio. macOS gestisce i permessi e può richiederli dopo modifiche. Silenziare, ascoltare la risposta o rivedere una nota ferma la cattura. Cambiare finestra o conversazione, digitare o perdere l’accesso interrompe la cattura. **Live** invia a Pi solo le parole riconosciute. **Registra** restituisce l’audio alla pagina per la revisione a microfono spento. Il caricamento richiede **Invia a Pi**. Il componente non salva l’audio.
@@ -152,11 +152,11 @@ Controlla lo stato del plugin, l’accesso locale come proprietario, i permessi 
 Con Pi Roam 1.12.x in esecuzione, usa Git e la CLI come proprietario sul computer di Pi:
 
 ```sh
-pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v1.6.0
+pi-roam plugin install https://github.com/PRJXAI/pi-roam-freehands@v1.7.0
 ```
 
 Verifica la fonte e conferma. Se hai già installato Freehands da una cartella, rimuovi prima quella fonte: Pi non accetta due plugin con lo stesso nome. Controlla in `pi-roam plugin list` che `mauromedda.freehands` sia caricato. Non serve npm. Per parlare con Pi o registrare una nota completa anche la **Configurazione obbligatoria**. Il plugin non scarica modelli all’installazione.
 
-Il comando blocca la versione 1.6.0. Per cambiare versione, chiudi le chiamate, esegui `pi-roam plugin remove https://github.com/PRJXAI/pi-roam-freehands` e installa il nuovo tag. Senza tag, segui il ramo principale e puoi usare `pi-roam plugin update https://github.com/PRJXAI/pi-roam-freehands`. La rimozione non cancella i modelli, gli allegati o i permessi del microfono.
+Il comando blocca la versione 1.7.0. Per cambiare versione, chiudi le chiamate, esegui `pi-roam plugin remove https://github.com/PRJXAI/pi-roam-freehands` e installa il nuovo tag. Senza tag, segui il ramo principale e puoi usare `pi-roam plugin update https://github.com/PRJXAI/pi-roam-freehands`. La rimozione del plugin non cancella i componenti locali, l’abbinamento, i modelli, gli allegati o i permessi del microfono. Se necessario, rimuovi prima il componente del microfono (vedi **Configurazione obbligatoria**).
 
-Il codice originale di Freehands è distribuito con [licenza MIT](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.6.0/LICENSE). I [componenti di terzi](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.6.0/speech/THIRD-PARTY-NOTICES.md) mantengono le proprie licenze.
+Il codice originale di Freehands è distribuito con [licenza MIT](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.7.0/LICENSE). I [componenti di terzi](https://github.com/PRJXAI/pi-roam-freehands/blob/v1.7.0/speech/THIRD-PARTY-NOTICES.md) mantengono le proprie licenze.
