@@ -63,11 +63,11 @@ Check that `weights.safetensors` and `config.json` are in `~/.cache/huggingface/
 ## Record a voice note
 
 1. Click **Record** (microphone) and allow microphone access. Take pauses as needed. Silence does not stop recording.
-2. Click **Stop** (circled square) or let recording stop automatically at **28 seconds**. Either way, the microphone turns off and the note opens for review above the message box. Nothing is sent to the agent automatically.
-3. Use **Play** to listen or replay. Check the local transcript and edit it in the preview. It must not be blank or start with `/`. **Editing the text does not change the recording.**
+2. Click **Stop** (circled square) or let recording stop automatically at **28 seconds**. The microphone turns off. A local **Voice.wav** attachment and duration appear inside the message box. The **×** on it discards the recording without uploading it.
+3. Click **Voice.wav** to open the preview. Use **Play** to listen or replay. Check the local transcript and edit it in the preview. It must not be blank or start with `/`. **Editing the text does not change the recording.**
 4. Choose **Send to Pi** to send the recording and reviewed transcript together as one message to the agent. The model reads the transcript, not the audio directly. Pi replies once in text. Freehands does not read the reply aloud.
 
-To cancel, choose **Discard** (cross while recording) or press Escape. A click outside the preview keeps it. You also discard the preview if you type in Pi’s main message box, hide the page, lose access or switch conversations.
+Click outside the preview or press Escape in it to close it without losing edits. You can keep typing once the recording appears. The normal Send button sends your draft and other files, not the local voice note. To cancel, use **×** on the recording. Hiding the page, losing access or switching conversations discards the note.
 
 ## Talk to Pi
 

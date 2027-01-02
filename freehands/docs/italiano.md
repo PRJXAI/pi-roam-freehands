@@ -61,11 +61,11 @@ Verifica che `weights.safetensors` e `config.json` siano in `~/.cache/huggingfac
 ## Registra una nota vocale
 
 1. Premi **Registra** (microfono) e autorizza l’accesso al microfono. Puoi fare delle pause: il silenzio non interrompe la registrazione.
-2. Premi **Ferma** (quadrato nel cerchio) oppure attendi l’arresto automatico dopo **28 secondi**. In entrambi i casi il microfono si spegne e l’anteprima si apre sopra la casella dei messaggi. Freehands non invia nulla all’agente in automatico.
-3. Con **Ascolta** puoi riascoltare la registrazione più volte. Controlla la trascrizione generata in locale e correggila nell’anteprima. Non può essere vuota né iniziare con `/`. **Modificare il testo non cambia la registrazione.**
+2. Premi **Ferma** (quadrato nel cerchio) oppure attendi l’arresto automatico dopo **28 secondi**. Il microfono si spegne. Nella casella dei messaggi compare l’allegato locale **Voice.wav** con la durata. Premi la **×** sull’allegato per scartarlo senza caricarlo.
+3. Premi **Voice.wav** per aprire l’anteprima. Con **Ascolta** puoi riascoltare la registrazione più volte. Controlla la trascrizione generata in locale e correggila nell’anteprima. Non può essere vuota né iniziare con `/`. **Modificare il testo non cambia la registrazione.**
 4. Premi **Invia a Pi** per inviare all’agente la registrazione e la trascrizione rivista in un unico messaggio. Il modello legge la trascrizione e non ascolta direttamente l’audio. Pi risponde una sola volta, per iscritto. Freehands non legge la risposta ad alta voce.
 
-Per annullare, premi **Scarta** (croce durante la registrazione) o il tasto Esc. Un clic fuori dall’anteprima non la chiude. L’anteprima viene scartata anche se scrivi nella casella dei messaggi di Pi anziché nell’anteprima, nascondi la pagina, perdi l’accesso o cambi conversazione.
+Fai clic fuori dall’anteprima o premi Esc al suo interno per chiuderla senza perdere le modifiche. Quando compare l’allegato puoi continuare a scrivere. Il normale pulsante di invio manda la bozza e gli altri file, non la nota vocale locale. Per annullare, premi la **×** sulla registrazione. Se nascondi la pagina, perdi l’accesso o cambi conversazione, la nota viene scartata.
 
 ## Parla con Pi
 

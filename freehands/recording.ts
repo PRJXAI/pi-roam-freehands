@@ -1,6 +1,8 @@
 // The same immutable 16 kHz mono samples feed local recognition, playback and the attachment.
 export type Recording = { pcm: Uint8Array; transcript: string };
 
+export const VOICE_FILE = "Voice.wav";
+
 export function waveFile(pcm: Uint8Array) {
 	const header = new DataView(new ArrayBuffer(44));
 	header.setUint32(0, 0x52494646); // RIFF
@@ -16,7 +18,7 @@ export function waveFile(pcm: Uint8Array) {
 	header.setUint16(34, 16, true);
 	header.setUint32(36, 0x64617461); // data
 	header.setUint32(40, pcm.length, true);
-	return new File([header, pcm.slice()], "Voice.wav", { type: "audio/wav" });
+	return new File([header, pcm.slice()], VOICE_FILE, { type: "audio/wav" });
 }
 
 // No blob URLs, network fetch, or second microphone.

@@ -285,10 +285,6 @@ export function Live({
 	useLayoutEffect(() => {
 		if (offline) active.current?.stop("offline");
 	}, [offline]);
-	// Pi closes every popup when the page goes back, as a narrow window's drawer does to close. A review stays.
-	useLayoutEffect(() => {
-		if (clip && !popup.open) popup.onOpenChange(true);
-	}, [clip, popup]);
 	useLayoutEffect(() => {
 		const call = active.current;
 		if (!call) return;
@@ -299,7 +295,7 @@ export function Live({
 		if (focusExit) back.current?.focus({ preventScroll: true });
 	}, [focusExit]);
 
-	// A failure opens above the icons, where the provider choices and the review open too.
+	// A failure opens above the icons, where the provider choices open too.
 	function raise(problem: Problem) {
 		setError(problem);
 		popup.onOpenChange(true);
@@ -308,6 +304,8 @@ export function Live({
 		const note = target === "record";
 		const external = typeof target === "string" ? undefined : target;
 		if (!engine || active.current || chat.pending || offline || document.hidden || !navigator.onLine) return;
+		// A second press on a just-removed attachment can land on Live.
+		if (!external && event && event.detail > 1) return;
 		if (!external && mac && (!event?.isTrusted || !document.hasFocus())) return;
 		if (note && !Files) return raise("noFiles");
 		if (target === "live" && busy(view)) return raise("waitAgent");
@@ -319,6 +317,7 @@ export function Live({
 		setPhase("loading");
 		editor.blur();
 		const original = editor.getValue();
+		let reviewing = false;
 		let heartbeat: ReturnType<typeof setTimeout>;
 		let signaling = !external;
 		let probe = 0;
@@ -339,7 +338,9 @@ export function Live({
 			},
 			valid(current = editor.getValue()) {
 				if (active.current !== call || document.hidden || !navigator.onLine) return false;
-				return current.length === original.length && current.every((v, i) => v === original[i]);
+				// Editing the draft ends capture, never a finished attachment. A
+				// reviewed note cannot rearm the mic or submit any draft content.
+				return reviewing || (current.length === original.length && current.every((v, i) => v === original[i]));
 			},
 		};
 		active.current = call;
@@ -387,6 +388,7 @@ export function Live({
 					...(note
 						? {
 								review: (recording: Recording) => {
+									reviewing = true;
 									setClip(recording);
 									setPhase("review");
 								},
@@ -489,11 +491,6 @@ export function Live({
 		active.current?.end();
 		focus();
 	}
-	// Only Send, Discard, Escape or leaving ends a review. A press outside keeps the note.
-	function dismiss(_open: boolean, details?: { readonly event: Event; readonly reason?: string }) {
-		if (!clip) popup.onOpenChange(false, details);
-		else if (details?.reason === "escape-key") text();
-	}
 	const disabled = !engine || chat.pending || offline;
 	const note = offline
 		? "offline"
@@ -504,9 +501,8 @@ export function Live({
 				: undefined;
 	const why = note && t(note);
 	const help = `${t("help")} ${t("options")}`;
-	const panel = clip ? "review" : error ? "problem" : "options";
+	const panel = error ? "problem" : "options";
 	const panels = {
-		review: { "data-freehands-review": "", "aria-label": t("review"), initialFocus: false, finalFocus: false },
 		problem: { "data-freehands-problem": "", "aria-labelledby": alert, initialFocus: false, finalFocus: false },
 		options: { "data-freehands-settings": "" },
 	};
@@ -518,7 +514,7 @@ export function Live({
 			aria-label={idle ? "Freehands" : t(record ? "record" : local ? "talk" : "live")}
 			onKeyDown={(e) => {
 				// Taken before Pi's composer, whose Escape stops the agent.
-				if (e.key !== "Escape" || (idle && !popup.open)) return;
+				if (e.key !== "Escape" || clip || (idle && !popup.open)) return;
 				e.preventDefault();
 				e.stopPropagation();
 				if (idle || (popup.open && error)) popup.onOpenChange(false);
@@ -561,21 +557,26 @@ export function Live({
 			) : (
 				<>
 					{record && Files && <Files where={where} report={report} />}
-					<output className={styles.state} data-phase={phase} title={status(phase)}>
-						{pair ? (
-							<strong className={styles.timer}>
-								<span className={styles.hidden}>{t("pair")} </span>
-								{pair}
-							</strong>
-						) : phase === "loading" || phase === "resuming" || phase === "transcribing" || phase === "waiting" ? (
-							<WorkingMark working />
-						) : phase === "review" ? (
-							<Mic />
-						) : (
-							<Wave key={phase === "muted" ? "muted" : "running"} meter={meter} timer={record} />
-						)}
-						<span className={styles.hidden}>{t(phase === "resuming" ? "loading" : phase)}</span>
-					</output>
+					{clip && active.current?.local ? (
+						<Review clip={clip} attach={files} send={active.current.local.sendNote} done={text} />
+					) : (
+						<output className={styles.state} data-phase={phase} title={status(phase)}>
+							{pair ? (
+								<strong className={styles.timer}>
+									<span className={styles.hidden}>{t("pair")} </span>
+									{pair}
+								</strong>
+							) : phase === "loading" ||
+								phase === "resuming" ||
+								phase === "transcribing" ||
+								phase === "waiting" ? (
+								<WorkingMark working />
+							) : (
+								<Wave key={phase === "muted" ? "muted" : "running"} meter={meter} timer={record} />
+							)}
+							<span className={styles.hidden}>{t(phase === "resuming" ? "loading" : phase)}</span>
+						</output>
+					)}
 					{phase === "recording" && (
 						<Control
 							autoFocus
@@ -654,8 +655,7 @@ export function Live({
 					)}
 				</>
 			)}
-			{/* Keyed: a review that ends never fades out as the provider choices. */}
-			<Popover.Root key={panel} popup={{ ...popup, open: popup.open || !!clip, onOpenChange: dismiss }}>
+			<Popover.Root key={panel} popup={popup}>
 				<Popover.Portal>
 					<Popover.Positioner side="top" align="end" sideOffset={8} anchor={bar}>
 						<Popover.Popup
@@ -664,9 +664,6 @@ export function Live({
 							onMouseDown={(e) => e.stopPropagation()}
 							{...panels[panel]}
 						>
-							{clip && active.current?.local && (
-								<Review clip={clip} attach={files} send={active.current.local.sendNote} done={text} />
-							)}
 							{panel === "options" && (
 								<>
 									<Stack direction="row" align="center" gap="auto">

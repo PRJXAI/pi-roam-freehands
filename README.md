@@ -62,9 +62,9 @@ Unlike the reference, Pi replies use installed local voices after the matching a
 
 ## Record a voice note
 
-1. Click **Record** and allow microphone access. Pauses don’t stop recording. Click **Stop** (circled square) or let recording stop automatically at **28 seconds**. Either way, the note opens for review above the message box without sending.
-2. The microphone is off. Use **Play** to listen or replay. Review and edit the local transcript in the preview. It must not be blank or start with `/`. Editing the text does not change the audio.
-3. Choose **Send to Pi** or **Discard**. You also discard the preview if you press Escape, type in Pi’s main message box, hide the page, lose access or switch conversations.
+1. Click **Record** and allow microphone access. Pauses don’t stop recording. Click **Stop** (circled square) or let recording stop automatically at **28 seconds**. A **Voice.wav** attachment with the duration appears inside the message box. Use its **×** to discard it without uploading.
+2. Click **Voice.wav** to open the preview. The microphone is off. Use **Play** to listen or replay. Review and edit the local transcript in the preview. It must not be blank or start with `/`. Editing the text does not change the audio.
+3. Choose **Send to Pi** in the preview to share the note separately. Normal Send handles your typed draft and other files, not this local recording. Escape in the preview closes it without losing edits. Hiding the page, losing access or switching conversations discards the note.
 
 Only **Send to Pi** attaches the recording (16 kHz mono WAV) through Pi’s built-in `pi.files`. The file and reviewed transcript form one message. The model reads the transcript, not the audio directly. Pi replies once in text, not aloud.
 

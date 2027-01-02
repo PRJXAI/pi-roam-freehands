@@ -173,6 +173,8 @@ it(
 			const record = "[data-freehands-record]:enabled";
 			const note = "[data-freehands-transcript]";
 			const send = "[data-freehands-send]:enabled";
+			const open = "[data-composer-field] [data-freehands-attachment] [data-freehands-open]";
+			const remove = "[data-composer-field] [data-freehands-attachment] [data-freehands-hangup]";
 			await b.evaluate(`(()=>{
 				window.attempts=0;
 				const original=XMLHttpRequest.prototype.send;
@@ -189,7 +191,8 @@ it(
 					return original.apply(this,arguments);
 				};
 			})()`);
-			// A full pause is still part of the recording. Only Stop advances to review.
+			// A full pause is still part of the recording. Stop leaves a local
+			// attachment inside Pi's field without opening a popup or uploading.
 			async function recordNote(index: number, width = "wide") {
 				await b.settled(record);
 				await b.click(record);
@@ -199,23 +202,31 @@ it(
 				await b.wait(`syn.currentTime>2.65 && !!document.querySelector('[data-phase=recording]')`);
 				await b.click("[data-freehands-stop]");
 				await b.wait(`tracks[${index}].readyState==='ended'`);
+				await b.settled(open);
+				assert.ok(await b.evaluate("!document.querySelector('[data-freehands-review]')"));
+				assert.equal(await b.evaluate("attempts"), 0);
+				assert.equal(await b.text(field), draft);
+				await placed(b, `${width}-attachment`);
+			}
+			async function review(width = "wide") {
+				await b.click(open);
 				await b.settled(send);
 				assert.equal(await b.evaluate(`document.querySelector('${note}').value`), "Can you hear me?");
 				assert.equal(await b.evaluate("attempts"), 0);
 				await placed(b, `${width}-review`);
 			}
 			await recordNote(2);
-			await b.escape();
+			await b.click(remove);
+			assert.equal(await b.evaluate("attempts"), 0);
 			await b.settled(record);
 			assert.ok(await b.evaluate(`document.activeElement===document.querySelector('${field}')`));
 			await recordNote(3);
-			// A press outside, in the transcript, keeps the note: only Send, Discard, Escape or leaving ends a review.
+			await review();
+			// A press outside closes the preview, not the attachment.
 			const box = await b.box(field);
 			await press(box.x, box.y / 2);
-			assert.equal(
-				await b.evaluate(`document.querySelector('[data-freehands-review][data-open] ${note}')?.value`),
-				"Can you hear me?",
-			);
+			await b.wait("!document.querySelector('[data-freehands-review]')");
+			await review();
 			await b.evaluate("window.holdUpload=true");
 			await b.evaluate(`(()=>{const send=document.querySelector('${send}');send.click();send.click()})()`);
 			await b.wait("window.uploadStarted===true");
@@ -233,11 +244,15 @@ it(
 			await b.settled("[data-coding-rail-open]");
 			await b.colorScheme("light");
 			await recordNote(4, "narrow");
-			// A narrow window's drawer closes by going back, which closes Pi's popups. The review stays.
+			await review("narrow");
+			// A drawer's Back closes popups. The attachment survives.
 			await b.click("[data-coding-rail-open]");
 			await b.settled("[data-coding-rail] [data-coding-new]");
 			await b.back();
-			await b.settled(send);
+			// The drawer can still cover Attach on the left as it slides away.
+			await b.settled("[data-composer-attach]");
+			await b.wait("!document.querySelector('[data-freehands-review]')");
+			await review("narrow");
 			assert.ok(await b.evaluate("!!document.querySelector('[data-freehands-review][data-open]')"));
 			await b.evaluate(`document.querySelector('${note}').select()`);
 			await b.call("Input.insertText", { text: "/not-a-command" });
@@ -247,7 +262,12 @@ it(
 			// The edit and its focus survive a change of theme under the review.
 			await b.colorScheme("dark");
 			assert.ok(await b.evaluate(`document.activeElement===document.querySelector('${note}')`));
-			// Removing the command warning changes the popup's height. Wait for
+			await b.escape();
+			await b.wait("!document.querySelector('[data-freehands-review]')");
+			await b.click(open);
+			await b.settled(send);
+			assert.equal(await b.evaluate(`document.querySelector('${note}').value`), "Edited note");
+			// Reopening the edited attachment changes the popup's height. Wait for
 			// ResizeObserver to reposition it before computing click coordinates.
 			await b.wait(`!!document.querySelector('${send}')`);
 			await b.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");

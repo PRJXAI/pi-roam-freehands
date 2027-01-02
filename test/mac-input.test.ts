@@ -269,10 +269,30 @@ it("native composer gestures pair once for Live and Record without getUserMedia"
 		await phase("review");
 		assert.equal(await events(), "PTSMSTSM");
 		assert.equal(await b.evaluate("webRequests"), 0);
+		const attachment = "[data-composer-field] [data-freehands-attachment]";
+		await b.settled(attachment);
+		assert.match(await b.text(attachment), /Voice\.wav · 0:\d\d/);
+		await b.click(`${attachment} [data-freehands-open]`);
+		await b.settled("[data-freehands-transcript]");
 		assert.equal(await b.evaluate("document.querySelector('[data-freehands-transcript]').value"), "Hello!");
 		await b.evaluate("window.dispatchEvent(new Event('blur'))");
 		await phase("review");
 		await b.escape();
+		await b.wait("!document.querySelector('[data-freehands-review]')");
+		const field = "[contenteditable=true][role=textbox]";
+		await b.type(field, "Keep typing");
+		// A real Pi file chip in the same disposable composer must survive.
+		await b.evaluate(`(()=>{
+			const data=new DataTransfer();
+			data.items.add(new File(["draft"],"keep.txt",{type:"text/plain"}));
+			document.querySelector('${field}').dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
+		})()`);
+		await b.wait("!!document.querySelector('[data-file-chip=name]')");
+		const draft = await b.text(field);
+		assert.match(draft, /Keep typing/);
+		await b.click(`${attachment} [data-freehands-hangup]`);
+		assert.equal(await b.text(field), draft);
+		assert.equal(await b.text("[data-file-chip=name]"), "keep.txt");
 		await b.settled(live);
 		await b.click(live);
 		await phase("listening");

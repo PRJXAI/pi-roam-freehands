@@ -1,9 +1,17 @@
-import { Button, TextArea } from "@earendil-works/elanor-react";
-import { ArrowUpwardIcon, CloseIcon, ErrorLine, StopCircleIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { Button, Chip, TextArea } from "@earendil-works/elanor-react";
+import {
+	ArrowUpwardIcon,
+	DescriptionIcon,
+	ErrorLine,
+	Popover,
+	StopCircleIcon,
+	useMessages,
+	usePopup,
+} from "@earendil-works/pi-roam/v1/web";
 import type { Attach } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { messages } from "./messages.ts";
-import { preview, type Recording } from "./recording.ts";
+import { preview, type Recording, VOICE_FILE } from "./recording.ts";
 import type { sessionCall } from "./session.ts";
 import styles from "./voice.module.css";
 
@@ -21,6 +29,12 @@ export function Review({
 	done: () => void;
 }) {
 	const { t } = useMessages(messages);
+	// Keep the edits, send lock and retry state with the local attachment,
+	// not the popover. Pi would upload immediately on editor.attach().
+	const popup = usePopup();
+	const duration = `0:${String(Math.ceil(clip.pcm.length / 32000)).padStart(2, "0")}`;
+	const label = `${VOICE_FILE} · ${duration} · ${t("review")} · ${t("sendNote")}`;
+	const remove = `${t("discard")} ${VOICE_FILE}`;
 	const [text, edit] = useState(clip.transcript);
 	const [playing, setPlaying] = useState(false);
 	const [pending, setPending] = useState(false);
@@ -36,12 +50,15 @@ export function Review({
 			playback.current?.();
 		};
 	}, [attach]);
-	function stop(ok = true) {
+	const stop = useCallback((ok = true) => {
 		playback.current?.();
 		playback.current = undefined;
 		setPlaying(false);
 		if (!ok) setError("callPlayback");
-	}
+	}, []);
+	useLayoutEffect(() => {
+		if (!popup.open && playback.current) stop();
+	}, [popup.open, stop]);
 	function play() {
 		if (playing) return stop();
 		try {
@@ -67,63 +84,103 @@ export function Review({
 		setError(issue);
 	}
 	return (
-		<div className={styles.review}>
-			<TextArea
-				aria-label={t("transcript")}
-				autoComplete="off"
-				spellCheck={false}
-				data-freehands-transcript=""
-				value={text}
-				onValueChange={edit}
-				maxLength={4096}
-				rows={2}
-				readOnly={pending || frozen}
-				placeholder={t("missing")}
-			/>
-			<p data-selectable="" className={styles.hint}>
-				{t("noteNotice")}
-			</p>
-			{command ? <ErrorLine text={t("notSent")} /> : error && <ErrorLine text={t(error)} />}
-			<div className={styles.actions}>
-				<Button
-					type="button"
-					hierarchy="tertiary"
+		<Popover.Root popup={popup}>
+			<Chip.Root
+				data-freehands-attachment=""
+				data-phase="review"
+				variant="soft"
+				semantic={error ? "warning" : "neutral"}
+				onKeyDown={(e) => {
+					if (e.key !== "Escape") return;
+					e.stopPropagation();
+					if (popup.open) popup.onOpenChange(false);
+					else done();
+				}}
+			>
+				<Popover.Trigger
 					autoFocus
-					data-freehands-play=""
-					disabled={pending}
-					onClick={play}
-					iconStart={
-						playing ? (
-							<StopCircleIcon />
-						) : (
-							<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-								<path d="M4 2L14 8L4 14Z" />
-							</svg>
-						)
-					}
-				>
-					{t(playing ? "stopPlay" : "play")} · 0:{String(Math.ceil(clip.pcm.length / 32000)).padStart(2, "0")}
-				</Button>
-				<Button
 					type="button"
-					hierarchy="secondary"
+					className={styles.file}
+					data-freehands-open=""
+					aria-label={label}
+					title={label}
+				>
+					<Chip.Icon>
+						<DescriptionIcon />
+					</Chip.Icon>
+					<Chip.Label>
+						{VOICE_FILE} · {duration}
+					</Chip.Label>
+				</Popover.Trigger>
+				<Chip.Remove
+					type="button"
 					data-freehands-hangup=""
-					iconStart={<CloseIcon />}
-					onClick={done}
-				>
-					{t("discard")}
-				</Button>
-				<Button
-					type="button"
-					data-freehands-send=""
-					pending={pending}
-					iconStart={<ArrowUpwardIcon />}
-					disabled={disabled}
-					onClick={share}
-				>
-					{t("sendNote")}
-				</Button>
-			</div>
-		</div>
+					aria-label={remove}
+					title={remove}
+					onClick={(event) => {
+						if (event.detail < 2) done();
+					}}
+				/>
+			</Chip.Root>
+			<Popover.Portal>
+				<Popover.Positioner side="top" align="end" sideOffset={8}>
+					<Popover.Popup
+						className={styles.panel}
+						data-freehands-review=""
+						aria-label={t("review")}
+						initialFocus={false}
+						onMouseDown={(e) => e.stopPropagation()}
+					>
+						<TextArea
+							aria-label={t("transcript")}
+							autoComplete="off"
+							spellCheck={false}
+							data-freehands-transcript=""
+							value={text}
+							onValueChange={edit}
+							maxLength={4096}
+							rows={2}
+							readOnly={pending || frozen}
+							placeholder={t("missing")}
+						/>
+						<p data-selectable="" className={styles.hint}>
+							{t("noteNotice")}
+						</p>
+						{command ? <ErrorLine text={t("notSent")} /> : error && <ErrorLine text={t(error)} />}
+						<div className={styles.actions}>
+							<Button
+								type="button"
+								hierarchy="tertiary"
+								autoFocus
+								data-freehands-play=""
+								disabled={pending}
+								onClick={play}
+								iconStart={
+									playing ? (
+										<StopCircleIcon />
+									) : (
+										<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+											<path d="M4 2L14 8L4 14Z" />
+										</svg>
+									)
+								}
+							>
+								{t(playing ? "stopPlay" : "play")} · {duration}
+							</Button>
+							<Button
+								type="button"
+								data-freehands-send=""
+								pending={pending}
+								iconStart={<ArrowUpwardIcon />}
+								disabled={disabled}
+								onClick={share}
+							>
+								{t("sendNote")}
+							</Button>
+						</div>
+					</Popover.Popup>
+				</Popover.Positioner>
+			</Popover.Portal>
+		</Popover.Root>
 	);
 }

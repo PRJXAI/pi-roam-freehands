@@ -12,6 +12,7 @@ export function placement(): string[] {
 	const row = send.getBoundingClientRect();
 	const own = group.getBoundingClientRect();
 	const controls = [...group.querySelectorAll("button")];
+	const chip = group.querySelector("[data-freehands-attachment]");
 	const parts: [string, Element | null][] = [
 		["the voice group", group],
 		["Send", send],
@@ -26,8 +27,10 @@ export function placement(): string[] {
 		if (Math.abs(r.top + r.bottom - row.top - row.bottom) > 1) failed.push(`${name} is on Send's row`);
 		if (element === group) continue;
 		const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-		const whole = Math.abs(r.width - row.width) < 1 && Math.abs(r.height - row.height) < 1 && r.width === r.height;
-		if (!whole || !element.contains(hit)) failed.push(`${name} is a whole icon button of Send's size`);
+		const whole = chip?.contains(element)
+			? r.width >= 16 && r.height >= 16
+			: Math.abs(r.width - row.width) < 1 && Math.abs(r.height - row.height) < 1 && r.width === r.height;
+		if (!whole || !element.contains(hit)) failed.push(`${name} is a complete, clickable control`);
 	}
 	if (Math.abs(row.left - own.right - Number.parseFloat(getComputedStyle(group).columnGap)) > 1)
 		failed.push("the voice group ends one gap before Send");
@@ -36,17 +39,29 @@ export function placement(): string[] {
 	if (field.scrollWidth > field.clientWidth) failed.push("the message box does not overflow");
 	for (const control of controls) {
 		const named = control.getAttribute("aria-label") && control.title;
+		if (chip?.contains(control)) {
+			if (!named || !control.querySelector("svg")) failed.push("the recording has labelled controls");
+			continue;
+		}
 		if (!control.matches("[data-icon-button]") || !control.querySelector("svg") || control.textContent || !named)
 			failed.push(`${control.getAttribute("aria-label")} is a named, titled icon without text`);
 	}
-	// Words for assistive technology are clipped to a pixel. Only a recording's time is drawn.
+	// Only elapsed time or the finished attachment draws text in these states.
 	const words = document.createTreeWalker(group, NodeFilter.SHOW_TEXT);
 	let drawn = "";
 	while (words.nextNode()) {
 		const r = words.currentNode.parentElement?.getBoundingClientRect();
 		if (r && r.width > 1 && r.height > 1) drawn += words.currentNode.textContent;
 	}
-	if (!/^(\d:\d\d)?$/.test(drawn)) failed.push(`the voice group draws no words: ${drawn}`);
+	if (chip) {
+		if (
+			!/^Voice\.wav · 0:[0-2]\d$/.test(drawn) ||
+			controls.length !== 2 ||
+			!chip.querySelector("[data-freehands-open]") ||
+			!chip.querySelector("[data-freehands-hangup]")
+		)
+			failed.push("filename, duration, review and discard are visible inside the field");
+	} else if (!/^(\d:\d\d)?$/.test(drawn)) failed.push(`the voice group draws no words: ${drawn}`);
 	const resting = controls.map((c) => c.getAttributeNames().find((n) => n.startsWith("data-freehands")));
 	if (group.matches('[data-freehands-mode="text"]') && `${resting}` !== "data-freehands-record,data-freehands-voice")
 		failed.push(`at rest only Record and Live show: ${resting}`);

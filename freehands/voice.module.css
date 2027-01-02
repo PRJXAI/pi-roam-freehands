@@ -58,13 +58,22 @@
 		display: initial;
 	}
 }
-.review {
-	display: flex;
-	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-small);
+.file {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-control-gap-small);
 	min-inline-size: 0;
+	padding: 0;
+	color: inherit;
+	font: inherit;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
 }
-.review textarea {
+.file:hover {
+	text-decoration: underline;
+}
+.panel textarea {
 	min-block-size: 3lh;
 	max-block-size: 8lh;
 }
