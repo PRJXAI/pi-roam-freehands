@@ -253,14 +253,16 @@ it("native composer gestures pair once for Live and Record without getUserMedia"
 			);
 		}
 		await b.click(live);
-		await phase("listening");
+		// The synthetic stream advances from listening to hearing on its second frame.
+		// Wait for that stable state, not the brief gap between frames.
+		await phase("hearing");
 		await b.click("[data-freehands-mute]");
 		await phase("muted");
 		assert.equal(await events(), "PTSM");
 		await b.evaluate("document.querySelector('[data-freehands-resume]').click()");
 		assert.equal(await b.evaluate("document.querySelector('[data-phase]').dataset.phase"), "muted");
 		await b.click("[data-freehands-resume]");
-		await phase("listening");
+		await phase("hearing");
 		await b.click("[data-freehands-hangup]");
 		await b.settled(record);
 		await b.click(record);
@@ -295,7 +297,7 @@ it("native composer gestures pair once for Live and Record without getUserMedia"
 		assert.equal(await b.text("[data-file-chip=name]"), "keep.txt");
 		await b.settled(live);
 		await b.click(live);
-		await phase("listening");
+		await phase("hearing");
 		await b.evaluate("window.dispatchEvent(new Event('blur'))");
 		await b.settled(live);
 		assert.equal(await events(), "PTSMSTSMTS");
