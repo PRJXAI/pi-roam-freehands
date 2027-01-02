@@ -262,12 +262,35 @@ private final class Recording {
   }
 }
 
+// Run the pipe on its own, without starting an application or changing
+// activation policy. Only a verified first pairing needs to show a window.
+@MainActor
+func serveCommands(_ available: DispatchSemaphore, receive: @escaping @MainActor (Command) -> Void)
+{
+  let input = Commands()
+  DispatchQueue.global(qos: .userInitiated).async {
+    var commands = input
+    while true {
+      let command = commands.next()
+      guard available.wait(timeout: .now()) == .success else { _exit(EXIT_FAILURE) }
+      DispatchQueue.main.async { receive(command) }
+    }
+  }
+  RunLoop.main.run()
+}
+
+@MainActor
+func enablePairingPanel(
+  _ current: NSApplication.ActivationPolicy, set: (NSApplication.ActivationPolicy) -> Bool
+) -> Bool {
+  current == .accessory || set(.accessory)
+}
+
 #if !OFFLINE
   @main
 #endif
 @MainActor
-final class Session: NSObject, NSApplicationDelegate {
-  private let input = Commands()
+final class Session: NSObject {
   private let available = DispatchSemaphore(value: 1)
   private var host: NSRunningApplication?
   private var authorized = false
@@ -285,29 +308,18 @@ final class Session: NSObject, NSApplicationDelegate {
     guard flags >= 0, fcntl(STDOUT_FILENO, F_SETFL, flags | O_NONBLOCK) == 0 else {
       _exit(EXIT_FAILURE)
     }
-    let session = Session()
-    let app = NSApplication.shared
-    guard app.setActivationPolicy(.prohibited) else { fail() }
-    app.delegate = session
-    withExtendedLifetime(session) { app.run() }
+    Session().run()
+    _exit(EXIT_FAILURE)
   }
 
-  // Do not handle a command until AppKit is ready. Only P can activate this app.
-  func applicationDidFinishLaunching(_ notification: Notification) {
+  private func run() {
     let safety = Timer(
       timeInterval: 0.1, target: self, selector: #selector(check), userInfo: nil, repeats: true)
     RunLoop.main.add(safety, forMode: .common)
     NSWorkspace.shared.notificationCenter.addObserver(
       self, selector: #selector(deactivated),
       name: NSWorkspace.didDeactivateApplicationNotification, object: nil)
-    DispatchQueue.global(qos: .userInitiated).async { [input] in
-      var commands = input
-      while true {
-        let command = commands.next()
-        guard self.available.wait(timeout: .now()) == .success else { _exit(EXIT_FAILURE) }
-        DispatchQueue.main.async { self.handle(command) }
-      }
-    }
+    serveCommands(available, receive: handle)
   }
 
   @objc private func deactivated(_ event: Notification) {
@@ -369,7 +381,16 @@ final class Session: NSObject, NSApplicationDelegate {
   }
 
   private func pair(_ code: String, pi: NSRunningApplication) {
-    guard NSApp.setActivationPolicy(.accessory) else { fail() }
+    // The CLI can already be in the requested policy. A redundant
+    // TransformProcessType is not a reliable launch success check.
+    let app = NSApplication.shared
+    guard enablePairingPanel(app.activationPolicy(), set: app.setActivationPolicy) else { fail() }
+    app.finishLaunching()
+    // Launch may have made this pairing panel's process frontmost.
+    guard !pi.isTerminated, unlocked(),
+      foregroundPi() == pi
+        || NSWorkspace.shared.frontmostApplication == NSRunningApplication.current
+    else { fail() }
     let italian = Locale.preferredLanguages.first?.hasPrefix("it") == true
     let alert = NSAlert()
     alert.messageText =
@@ -382,10 +403,10 @@ final class Session: NSObject, NSApplicationDelegate {
       : "Code: \(code)\n\nAllow only if you just clicked Freehands on THIS Mac and see the same code in Pi Roam. If this is another client or you’re unsure, choose Cancel."
     alert.addButton(withTitle: italian ? "Annulla" : "Cancel").keyEquivalent = "\r"
     alert.addButton(withTitle: italian ? "Consenti" : "Allow").keyEquivalent = ""
-    NSApp.activate(ignoringOtherApps: true)
+    app.activate(ignoringOtherApps: true)
     guard alert.runModal() == .alertSecondButtonReturn, unlocked() else { fail(denied: true) }
     if NSWorkspace.shared.frontmostApplication == NSRunningApplication.current {
-      if #available(macOS 14, *) { NSApp.yieldActivation(to: pi) }
+      if #available(macOS 14, *) { app.yieldActivation(to: pi) }
       _ = pi.activate(options: [])
     }
     afterPrompt(authorizing: false)

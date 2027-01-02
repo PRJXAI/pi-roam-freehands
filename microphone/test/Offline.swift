@@ -1,6 +1,8 @@
 // swiftc -D OFFLINE -parse-as-library microphone/{Capture,test/Offline}.swift -o "$tmp/test"
 // Never run Session.main, create an engine, query devices, request permission or show UI.
+
 import AVFoundation
+import AppKit
 import Foundation
 
 @main
@@ -12,11 +14,14 @@ struct Offline {
     }
   }
 
-  static func testWire(_ bytes: String, expect: Int32, close: Bool = false) throws {
+  static func testWire(_ bytes: String, expect: Int32, close: Bool = false, mode: String = "read")
+    throws
+  {
     let child = Process()
     let stdin = Pipe()
-    child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-    child.arguments = ["read"]
+    child.executableURL =
+      URL(fileURLWithPath: CommandLine.arguments[0]).absoluteURL.standardizedFileURL
+    child.arguments = [mode]
     child.standardInput = stdin
     try child.run()
     try stdin.fileHandleForWriting.write(contentsOf: Data(bytes.utf8))
@@ -72,6 +77,16 @@ struct Offline {
   }
 
   @MainActor static func main() throws {
+    if CommandLine.arguments.last == "headless" {
+      // The real command dispatcher must reach the main loop without an
+      // application, activation, permission check, or an audio device.
+      _ = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { _ in _exit(2) }
+      serveCommands(DispatchSemaphore(value: 1)) { command in
+        check(NSApp == nil && command == .pair("012345"))
+        _exit(0)
+      }
+      exit(2)
+    }
     if CommandLine.arguments.last == "read" {
       var wire = Commands()
       check(wire.next() == .pair("012345"))
@@ -80,6 +95,10 @@ struct Offline {
       check(wire.next() == .mute)
       return
     }
+    check(enablePairingPanel(.accessory) { _ in exit(2) })
+    check(enablePairingPanel(.prohibited) { $0 == .accessory })
+    check(!enablePairingPanel(.prohibited) { _ in false })
+    try testWire("KKP012345", expect: 0, mode: "headless")
     try testWire("KKP012345KTKSM", expect: 0)
     try testWire("P11111!", expect: 1)
     try testWire("Z", expect: 1)
