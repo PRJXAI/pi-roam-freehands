@@ -243,8 +243,12 @@ it("native composer gestures pair once for Live and Record without getUserMedia"
 		assert.ok(await b.evaluate("!!document.querySelector('[data-freehands-voice]')"));
 		await assert.rejects(events(), { code: "ENOENT" });
 		async function phase(name: string) {
+			// A muted-output advisory is nonfatal. Only an ended call with an
+			// alert can short-circuit the wait for the requested phase.
 			await b.wait(
-				`!!document.querySelector('[data-phase="${name}"],[data-freehands-problem][data-open] [role=alert]')`,
+				`!!document.querySelector('[data-phase="${name}"]') ||
+				(!document.querySelector('[data-phase]') &&
+					!!document.querySelector('[data-freehands-problem][data-open] [role=alert]'))`,
 			);
 			assert.equal(
 				await b.evaluate("document.querySelector('[data-phase]')?.dataset.phase"),
