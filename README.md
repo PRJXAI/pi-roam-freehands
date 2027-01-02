@@ -1,4 +1,4 @@
-# Freehands 1.6.0
+# Freehands 1.7.0-rc.1
 
 [![CI](https://github.com/PRJXAI/pi-roam-freehands/actions/workflows/ci.yml/badge.svg)](https://github.com/PRJXAI/pi-roam-freehands/actions/workflows/ci.yml) · [MIT](LICENSE) · [Release notes](freehands/CHANGELOG.md)
 
@@ -12,6 +12,10 @@ Hover any icon to read its name and what it does. While you record or talk, icon
 Both modes address the agent even in a chat between people. Transcription can be wrong. The agent can use tools and incur costs. Everyone with access to the conversation can read the messages.
 
 [Setup, controls and API examples](freehands/README.md) · [Guida in italiano](freehands/docs/italiano.md)
+
+## Preview: native microphone in Pi Roam for Mac
+
+The preview adds opt-in native capture for **Record** and **Talk to Pi** on the official Mac app. The stable v1.6.0 tag below still uses WebKit. From this checkout run `pi-roam plugin install .` (unless already installed from this folder), set up Rust speech with `node install-speech.mjs`, then build the separate helper with `node install-microphone.mjs`. Compare the first-use code on this Mac. The helper uses Core Audio via AVAudioEngine, never a network listener. See [pairing, permissions and removal](freehands/README.md#required-setup). Browsers and optional provider calls are unchanged.
 
 ## Install with Pi Roam
 
@@ -93,11 +97,11 @@ npm test
 npm run test:page
 ```
 
-[CI](.github/workflows/ci.yml) checks a fresh npm install, the real CLI against a disposable Git mirror of HEAD and an isolated Pi, browser and component tests on Apple Silicon, plus locked Rust tests, formatting, Clippy and notice regeneration on Linux. No microphones, API keys or large models are needed. `test:install` requires a Git checkout and tests its committed revision; the other checks run against the working tree.
+[CI](.github/workflows/ci.yml) checks a fresh npm install, the real CLI against a disposable Git mirror of HEAD and an isolated Pi, offline Swift audio conversion and signing, browser and component tests on Apple Silicon, plus locked Rust tests, formatting, Clippy and notice regeneration on Linux. No microphones, API keys or large models are needed. `test:install` requires a Git checkout and tests its committed revision; the other checks run against the working tree.
 
 With stable Rust installed, run `npm run speech:test` for service tests. After explicit service installation and `npm ci`, run `npm run speech:bench -- /path/to/en.pcm /path/to/it.pcm 3` for the local Pi RPC benchmark using short generated English and Italian clips (16 kHz mono signed PCM16 LE). It uses an isolated server, checks one final per utterance and reports ready, full-clip, paced frame and post-pause timings separately. No audio is sent to an agent.
 
-`format` writes Biome changes. `check` runs TypeScript, Biome and Pi Roam’s plugin validator. Run both test suites with isolated fixtures and synthetic media. Both measure that the icons stand inside Pi’s message box beside **Send**, wide and narrow. Set `FREEHANDS_SHOTS` to a folder to have `npm test` save a screenshot of each state there. Never use real credentials, a personal Pi server or live providers for tests. The plugin lives in `freehands/`; the repository root supplies the discovery metadata and local speech installer.
+`format` writes Biome changes. `check` runs TypeScript, Biome and Pi Roam’s plugin validator. Run both test suites with isolated fixtures and synthetic media. Both measure that the icons stand inside Pi’s message box beside **Send**, wide and narrow. Set `FREEHANDS_SHOTS` to a folder to have `npm test` save a screenshot of each state there. Never use real credentials, a personal Pi server or live providers for tests. The plugin lives in `freehands/`; the repository root supplies the discovery metadata and optional local installers.
 
 ## License
 

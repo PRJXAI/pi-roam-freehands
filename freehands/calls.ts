@@ -5,8 +5,10 @@ import {
 	lit,
 	method,
 	nullable,
+	num,
 	obj,
 	oneOf,
+	opt,
 	Server,
 	SessionId,
 	type Static,
@@ -31,19 +33,30 @@ const Recognition = union([
 	obj({ state: lit("final"), language: str({ max: 8 }), text: str({ max: 4096 }) }),
 ]);
 export type Recognition = Static<typeof Recognition>;
+const Input = union([
+	obj({ state: oneOf("started", "paused", "quietLimit") }),
+	obj({ state: lit("frame"), level: num(), seconds: num(), result: Recognition }),
+	obj({ state: lit("clip"), pcm: bytes({ max: 896000 }) }),
+]);
+export type Input = Static<typeof Input>;
 const id = str({ min: 36, max: 36 });
 const sdp = str({ min: 1, max: 65536 });
 export const Calls = freehands.remote(
 	"calls",
 	{
-		version: 5,
+		version: 6,
 		params: { session: SessionId, conversation: ConversationKey },
 		hostAddress: () => Server(),
 		admission: obj({}),
 		state: {},
 		methods: {
 			list: method(obj({}), obj({ routes: arr(Route), invalid: bool() })),
-			listen: method(obj({ id }), oneOf("ready", "rust", "blocked", "busy", "unavailable")),
+			listen: method(
+				obj({ id, mac: opt(bool()) }),
+				union([oneOf("ready", "rust", "blocked", "busy", "unavailable", "device"), obj({ pair: str({ max: 6 }) })]),
+			),
+			authorize: method(obj({ id, record: bool() }), bool()),
+			capture: method(obj({ id, action: oneOf("start", "read", "pause", "finish") }), nullable(Input)),
 			outputMuted: method(obj({ id }), bool()),
 			feed: method(obj({ id, pcm: bytes({ max: 32768 }) }), nullable(Recognition)),
 			transcribe: method(

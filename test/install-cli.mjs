@@ -50,6 +50,9 @@ try {
 	assert.match(read(join(root, "LICENSE")), /^MIT License/);
 	for (const file of [
 		"install-speech.mjs",
+		"install-microphone.mjs",
+		"microphone/Info.plist",
+		"microphone/Capture.swift",
 		"speech/THIRD-PARTY-NOTICES.md",
 		"speech/licenses/pi-roam-voice-MIT.txt",
 		"speech/licenses/silero-vad-MIT.txt",

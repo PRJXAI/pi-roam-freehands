@@ -2,13 +2,14 @@ import { type PersonId, uuidv7, withAbortSignal } from "@earendil-works/pi-roam/
 import type { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import type { Access, Action, ConversationView, PlainAccess } from "@earendil-works/pi-roam/v1/web";
 import type { Attach, AttachResult } from "@earendil-works/pi-roam/v1/web/transcript";
-import type { Calls } from "./calls.ts";
+import type { Calls, Recognition } from "./calls.ts";
 import { type Meter, type MicError, microphone } from "./microphone.ts";
 import { type Recording, waveFile } from "./recording.ts";
 import { busy, reply, type Turn } from "./reply.ts";
 import { canSpeak, speak, spokenText } from "./speech.ts";
 
 export type SessionPhase =
+	| "loading"
 	| "recording"
 	| "review"
 	| "listening"
@@ -22,6 +23,7 @@ export type SessionPhase =
 export type SessionProblem =
 	| MicError
 	| "localMissing"
+	| "nativeInput"
 	| "callBusy"
 	| "unavailable"
 	| "waitAgent"
@@ -38,6 +40,8 @@ export interface SessionOptions {
 	submit: Action["overlap"];
 	view: ConversationView;
 	meter: Meter;
+	// Only supplied by the Mac app on an explicit composer gesture.
+	mac?: (pair: string) => void;
 	review?: (recording: Recording) => void;
 	ready: () => void;
 	allowed: () => boolean;
@@ -67,7 +71,10 @@ export function sessionCall(options: SessionOptions) {
 	let queued = 0;
 	let feeding = false;
 	let resetting = false;
-	const mic = microphone(decode, heard, fail, !!options.review, options.meter);
+	const webMic = () => microphone(decode, heard, fail, !!options.review, options.meter);
+	let mic = options.mac ? undefined : webMic();
+	let native = false;
+	let request: "mute" | "replay" | "finish" | undefined;
 	function set(next: SessionPhase) {
 		phase = next;
 		options.set(next, !!last && (next === "listening" || next === "playback"));
@@ -101,8 +108,12 @@ export function sessionCall(options: SessionOptions) {
 			resumeAfterReset = true;
 			return;
 		}
+		if (native && !unclear) {
+			void runNative();
+			return;
+		}
 		set(unclear ? "unclear" : "listening");
-		mic.resume();
+		mic?.resume();
 	}
 	function update(next: ConversationView) {
 		view = next;
@@ -143,6 +154,65 @@ export function sessionCall(options: SessionOptions) {
 		});
 		if (phase === "speaking" && valid()) cancelSpeech = cancel;
 	}
+	function recognize(next: Recognition) {
+		if (next.state === "hearing") heard();
+		else if (next.state === "unclear") listen(true);
+		else if (next.state === "long") fail("long");
+		else if (next.state === "final") {
+			queued = 0;
+			mic?.pause();
+			void send(next.text, next.language);
+		} else if (next.state !== "quiet") fail("localMissing");
+	}
+
+	// Serialize native commands. A user action wins over a simultaneous
+	// recognition result. No playback or review until Core Audio has stopped.
+	async function runNative() {
+		if (!valid()) return;
+		if (!document.hasFocus()) return fail("nativeInput");
+		set("loading");
+		let action: "start" | "pause" | "read" | "finish" = "start";
+		try {
+			while (valid()) {
+				const next = action;
+				const answer = await invoke((ctx) => engine.capture({ id, action: next }, withAbortSignal(signal, ctx)));
+				if (!valid()) return;
+				if (answer.kind !== "done" || !answer.value) return fail("nativeInput");
+				const out = answer.value;
+				if (out.state === "quietLimit") return fail("quiet");
+				if (out.state === "clip") {
+					if (!options.review) return fail("nativeInput");
+					// A stopped recording can never re-arm. Keep edits on window blur.
+					window.removeEventListener("blur", leftWindow);
+					request = undefined;
+					return void decode(out.pcm);
+				}
+				if (out.state === "paused") {
+					const replay = request === "replay";
+					request = undefined;
+					if (replay) play();
+					else set("muted");
+					return;
+				}
+				if (out.state === "started") {
+					if (!options.review) wake ??= keepAwake();
+					set(options.review ? "recording" : "listening");
+				} else if (out.state === "frame" && !request) {
+					options.meter(out.level, out.seconds);
+					if (!options.review) recognize(out.result);
+					if (out.result.state === "final" || out.result.state === "long") return;
+				}
+				action = request === "finish" ? "finish" : request ? "pause" : "read";
+			}
+		} catch {
+			if (valid()) fail("nativeInput");
+		}
+	}
+	function interrupt(next: NonNullable<typeof request>) {
+		request = next;
+		releaseScreen();
+		set("loading");
+	}
 	// One feed at a time. Coalesce only what arrived during the previous
 	// round trip; never skip samples or splice a transcript across a gap.
 	async function feed(chunk: Uint8Array) {
@@ -174,21 +244,14 @@ export function sessionCall(options: SessionOptions) {
 				if (next.state !== "reset") return fail("localMissing");
 				resetting = false;
 				if (resumeAfterReset) listen();
-			} else if (next.state === "hearing") heard();
-			else if (next.state === "unclear") listen(true);
-			else if (next.state === "long") return fail("long");
-			else if (next.state === "final") {
-				queued = 0;
-				mic.pause();
-				void send(next.text, next.language);
-			} else if (next.state !== "quiet") return fail("localMissing");
+			} else recognize(next);
 		}
 		feeding = false;
 	}
 	async function decode(pcm: Uint8Array) {
 		if (!valid()) return;
 		if (options.review) {
-			mic.close();
+			mic?.close();
 			if (pcm.length < 640) return fail("tooShort");
 		}
 		set("transcribing");
@@ -266,6 +329,9 @@ export function sessionCall(options: SessionOptions) {
 			sending = false;
 		}
 	}
+	function leftWindow() {
+		if (valid()) fail("nativeInput");
+	}
 	async function start() {
 		// Prime the local voice list from the press, not on page load.
 		try {
@@ -273,15 +339,52 @@ export function sessionCall(options: SessionOptions) {
 		} catch {
 			// A temporary voice service failure must not block capture.
 		}
-		const begun = await invoke((ctx) => engine.listen({ id }, withAbortSignal(signal, ctx)));
+		const begun = await invoke((ctx) => engine.listen({ id, mac: !!options.mac }, withAbortSignal(signal, ctx)));
 		if (!valid()) return;
 		if (begun.kind !== "done" || begun.value === "blocked") return fail("unavailable");
+		if (begun.value === "device") return fail("nativeInput");
+		if (typeof begun.value === "object") {
+			if (!options.mac) return fail("nativeInput");
+			native = true;
+			const { pair } = begun.value;
+			if (pair) {
+				options.mac(pair);
+				// Paint the comparison code before presenting a native sheet.
+				await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+			}
+			if (!valid()) return;
+			if (!document.hasFocus()) return fail("nativeInput");
+			const ok = await invoke((ctx) =>
+				engine.authorize({ id, record: !!options.review }, withAbortSignal(signal, ctx)),
+			);
+			if (!valid()) return;
+			options.mac("");
+			if (ok.kind !== "done" || !ok.value) return fail("nativeInput");
+			// A system permission sheet can temporarily take focus. Never
+			// start in a different window or continue after changing apps.
+			if (!document.hasFocus()) {
+				await new Promise<void>((resolve) => {
+					const done = () => {
+						clearTimeout(timeout);
+						window.removeEventListener("focus", done);
+						resolve();
+					};
+					const timeout = setTimeout(done, 500);
+					window.addEventListener("focus", done);
+				});
+				if (!valid()) return;
+			}
+			window.addEventListener("blur", leftWindow, { signal });
+			options.ready();
+			return runNative();
+		}
 		if (begun.value !== "ready" && begun.value !== "rust")
 			return fail(begun.value === "busy" ? "callBusy" : "localMissing");
 		// Four seconds of mono PCM16 absorb a busy local decoder. Record
 		// always uses a single transcribe call at Stop, even with Rust.
 		if (begun.value === "rust" && !options.review) backlog = new Uint8Array(4 * 32000);
 		options.ready();
+		mic ??= webMic();
 		await mic.start(backlog ? feed : undefined);
 		if (!valid()) return;
 		if (backlog) wake = keepAwake();
@@ -292,7 +395,10 @@ export function sessionCall(options: SessionOptions) {
 	});
 	return {
 		update,
-		finish: mic.finish,
+		finish() {
+			if (native && phase === "recording") interrupt("finish");
+			else mic?.finish();
+		},
 		sendNote,
 		close() {
 			if (signal.aborted) return;
@@ -302,11 +408,13 @@ export function sessionCall(options: SessionOptions) {
 			backlog = undefined;
 			releaseScreen();
 			clearTimeout(deadline);
-			mic.close();
+			mic?.close();
 			cancelSpeech?.();
 		},
 		mute() {
-			if (options.review || !mic.pause()) return;
+			if (options.review) return;
+			if (native) return interrupt("mute");
+			if (!mic?.pause()) return;
 			releaseScreen();
 			set("muted");
 			if (backlog) void feed(new Uint8Array());
@@ -321,7 +429,8 @@ export function sessionCall(options: SessionOptions) {
 			if (busy(view)) return fail("waitAgent");
 			// Pause before speaking and invalidate any in-flight recognition.
 			// Resume only after *both* playback and the decoder reset finish.
-			if (mic.pause() && backlog) void feed(new Uint8Array());
+			if (native && phase === "listening") return interrupt("replay");
+			if (mic?.pause() && backlog) void feed(new Uint8Array());
 			play();
 		},
 		skip() {

@@ -2,6 +2,9 @@ import { freehands } from "./plugin.ts";
 
 export const messages = freehands.messages({
 	en: {
+		pair: "Check this code on your Mac:",
+		nativeInput:
+			"Mac microphone unavailable. Keep Pi in front and check microphone access and pairing in Plugins → Freehands.",
 		talk: "Talk to Pi",
 		liveMode: "Live",
 		record: "Record",
@@ -76,6 +79,9 @@ export const messages = freehands.messages({
 		unavailable: "This conversation isn’t available for voice.",
 	},
 	it: {
+		pair: "Verifica questo codice sul Mac:",
+		nativeInput:
+			"Microfono del Mac non disponibile. Tieni Pi in primo piano e controlla i permessi e l’abbinamento in Plugin → Freehands.",
 		talk: "Parla con Pi",
 		liveMode: "Live",
 		record: "Registra",

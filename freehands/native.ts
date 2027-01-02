@@ -10,14 +10,12 @@ const idleMs = 600_000;
 const empty = new Uint8Array();
 const modelName = "parakeet-tdt-0.6b-v3-Q8_0.gguf";
 
-// Installed by the owner, never downloaded on a microphone press. Only a
-// completely absent installation permits the old local Whisper path.
-function installed(home: string) {
-	const service = join(home, ".local/share/pi-roam-freehands", SPEECH);
+// Both helpers are opt-in local builds. Reject a partial or writable installation.
+export function program(home: string, name: typeof SPEECH | "prxjai.voice.microphone") {
+	const service = join(home, ".local/share/pi-roam-freehands", name);
 	if (!isAbsolute(home)) throw new Error("home");
 	if (!lstatSync(service, { throwIfNoEntry: false })) return;
-	const exe = join(service, SPEECH);
-	const models = join(service, "models");
+	const exe = join(service, name);
 	function check(path: string, directory = false) {
 		const stat = lstatSync(path);
 		if (stat.uid !== process.geteuid?.() || stat.mode & 0o022 || !(directory ? stat.isDirectory() : stat.isFile()))
@@ -29,16 +27,24 @@ function installed(home: string) {
 		join(home, ".local/share"),
 		join(home, ".local/share/pi-roam-freehands"),
 		service,
-		models,
-		join(models, "parakeet"),
 	])
 		check(dir, true);
-	const program = check(exe);
+	const binary = check(exe);
 	const checksum = `${exe}.sha256`;
-	if (!(program.mode & 0o100) || program.size > 32 * 1024 * 1024 || check(checksum).size > 66)
+	if (!(binary.mode & 0o100) || binary.size > 32 * 1024 * 1024 || check(checksum).size > 66)
 		throw new Error("invalid program");
 	if (createHash("sha256").update(readFileSync(exe)).digest("hex") !== readFileSync(checksum, "utf8").trim())
 		throw new Error("program mismatch");
+	return { service, exe, check };
+}
+
+function installed(home: string) {
+	const paths = program(home, SPEECH);
+	if (!paths) return;
+	const { exe, service, check } = paths;
+	const models = join(service, "models");
+	check(models, true);
+	check(join(models, "parakeet"), true);
 	// The service verifies the full model digest before loading.
 	check(join(models, "parakeet", modelName));
 	return { exe, models };

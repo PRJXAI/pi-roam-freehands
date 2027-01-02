@@ -21,6 +21,13 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - name: Build and verify native input without opening a device
+        run: |
+          swiftc -D OFFLINE -parse-as-library microphone/Capture.swift microphone/test/Offline.swift -o "$RUNNER_TEMP/offline"
+          "$RUNNER_TEMP/offline"
+          HOME=$(mktemp -d "$RUNNER_TEMP/microphone.XXXXXXXX")
+          node install-microphone.mjs
+          node install-microphone.mjs --remove
       - name: Test plugin installation
         run: |
           HOME=$(mktemp -d "$RUNNER_TEMP/install.XXXXXXXX")

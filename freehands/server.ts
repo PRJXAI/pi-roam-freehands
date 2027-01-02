@@ -1,11 +1,13 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { homedir } from "node:os";
 import { type Ctx, contribute, defineFacet, type PiRoamPrincipal, withTicks } from "@earendil-works/pi-roam/v1";
 import { admitOwner, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, ConversationChoice } from "@earendil-works/pi-roam/v1/sessions";
 import { type ApiProfile, audioSdp, negotiate, readProfiles } from "./api.ts";
 import { Calls, type Route } from "./calls.ts";
 import { codexOffer, codexPath } from "./codex.ts";
+import { capture, device } from "./core-audio.ts";
 import { SPEECH, speechService } from "./native.ts";
 import { localSpeech } from "./whisper.ts";
 
@@ -95,6 +97,9 @@ export default defineFacet((host) => {
 			type Call = {
 				id: string;
 				page: string;
+				cancel: () => void;
+				signIn?: string;
+				input?: ReturnType<typeof capture>;
 				speech?: ReturnType<typeof localSpeech> | Exclude<ReturnType<typeof native.acquire>, string | undefined>;
 				output?: { probe: Promise<boolean>; started: number };
 				abort: AbortController;
@@ -110,7 +115,13 @@ export default defineFacet((host) => {
 				}
 			}
 			function find(id: string, ctx: Ctx<PiRoamPrincipal>) {
-				if (here(ctx, runtime.value) && current?.id === id && current.page === ctx.incarnation) return current;
+				if (
+					here(ctx, runtime.value) &&
+					current?.id === id &&
+					current.page === ctx.incarnation &&
+					(!current.input || (ctx.principal?.kind === "person" && current.signIn === ctx.principal.signIn))
+				)
+					return current;
 				return undefined;
 			}
 			function reserve(id: string, ctx: Ctx<PiRoamPrincipal>, timeout = 25000) {
@@ -118,7 +129,7 @@ export default defineFacet((host) => {
 				const cancel = () => {
 					if (current?.abort === abort) close();
 				};
-				const call: Call = { id, page: ctx.incarnation, abort, timer: setTimeout(cancel, timeout) };
+				const call: Call = { id, page: ctx.incarnation, abort, cancel, timer: setTimeout(cancel, timeout) };
 				current = call;
 				ctx.abortSignal?.addEventListener("abort", cancel, { once: true });
 				return { abort, cancel, call };
@@ -129,18 +140,59 @@ export default defineFacet((host) => {
 				if (!ok) close();
 				return ok;
 			}
+			// Calls objects can also be held by a second window. Drop the
+			// native device the instant its initiating reference disappears.
+			self.on(host.references(Calls), ({ value }) => {
+				const call = current;
+				if (
+					call?.input &&
+					!value.some(
+						(ref) =>
+							ref.incarnation === call.page &&
+							ref.params.session === params.session &&
+							ref.params.conversation === params.conversation &&
+							ref.principal?.kind === "person" &&
+							ref.principal.signIn === call.signIn,
+					)
+				)
+					close();
+			});
 			self.open(async () => true, close);
 			return {
 				list: async (_args, ctx) => ((await allowed(ctx)) ? routes() : { routes: [], invalid: false }),
-				listen: async ({ id }, ctx) => {
+				listen: async ({ id, mac }, ctx) => {
 					if (!(await allowed(ctx))) return "blocked" as const;
 					if (current) return "busy" as const;
 					const { abort, cancel, call } = reserve(id, ctx, 50000);
 					try {
+						let hardware: ReturnType<typeof device>;
+						try {
+							if (
+								mac &&
+								process.platform === "darwin" &&
+								ctx.principal?.kind === "person" &&
+								ctx.admittedOrigin
+							) {
+								call.signIn = ctx.principal.signIn;
+								hardware = device(homedir(), {
+									dataDir: runtime.value.dataDir,
+									person: ctx.principal.person,
+									signIn: call.signIn,
+									origin: ctx.admittedOrigin,
+								});
+							}
+						} catch {
+							cancel();
+							return "device" as const;
+						}
 						const lease = native.acquire(abort.signal, cancel);
 						if (typeof lease === "string") {
 							cancel();
 							return lease;
+						}
+						if (hardware && !lease) {
+							cancel();
+							return "unavailable" as const;
 						}
 						const speech = lease ?? localSpeech(abort.signal, cancel);
 						if (!speech || !(await speech.ready) || !(await allowed(ctx)) || abort.signal.aborted) {
@@ -150,6 +202,10 @@ export default defineFacet((host) => {
 						call.speech = speech;
 						clearTimeout(call.timer);
 						call.timer = setTimeout(cancel, 18000);
+						if (hardware && lease) {
+							call.input = capture(hardware, lease, abort.signal, cancel);
+							return { pair: hardware.code };
+						}
 						return lease ? ("rust" as const) : ("ready" as const);
 					} catch {
 						cancel();
@@ -157,6 +213,41 @@ export default defineFacet((host) => {
 					} finally {
 						ctx.abortSignal?.removeEventListener("abort", cancel);
 					}
+				},
+				authorize: async ({ id, record }, ctx) => {
+					const call = find(id, ctx);
+					if (!call?.input || !(await retained(call, ctx))) return false;
+					clearTimeout(call.timer);
+					call.timer = setTimeout(call.cancel, 100000);
+					ctx.abortSignal?.addEventListener("abort", call.cancel, { once: true });
+					try {
+						if ((await call.input.authorize(record)) && (await retained(call, ctx))) {
+							clearTimeout(call.timer);
+							call.timer = setTimeout(call.cancel, 18000);
+							return true;
+						}
+					} catch {
+						/* No platform or permission diagnostics cross the pipe. */
+					} finally {
+						ctx.abortSignal?.removeEventListener("abort", call.cancel);
+					}
+					call.cancel();
+					return false;
+				},
+				capture: async ({ id, action }, ctx) => {
+					const call = find(id, ctx);
+					if (!call?.input || !(await retained(call, ctx))) return null;
+					try {
+						ctx.abortSignal?.addEventListener("abort", call.cancel, { once: true });
+						const out = await call.input.action(action);
+						if (out && (await retained(call, ctx))) return out;
+					} catch {
+						/* Stop on a bad helper response or a withdrawn grant. */
+					} finally {
+						ctx.abortSignal?.removeEventListener("abort", call.cancel);
+					}
+					call.cancel();
+					return null;
 				},
 				outputMuted: async ({ id }, ctx) => {
 					const call = find(id, ctx);
@@ -169,7 +260,8 @@ export default defineFacet((host) => {
 				},
 				feed: async ({ id, pcm }, ctx) => {
 					const call = find(id, ctx);
-					if (!call?.speech || !("feed" in call.speech) || !(await retained(call, ctx))) return null;
+					if (call?.input || !call?.speech || !("feed" in call.speech) || !(await retained(call, ctx)))
+						return null;
 					const answer = await call.speech.feed(pcm);
 					if (!answer || current !== call || ctx.abortSignal?.aborted) return null;
 					if (answer.state === "final" && !(await retained(call, ctx))) return null;
@@ -223,7 +315,7 @@ export default defineFacet((host) => {
 					const call = find(id, ctx);
 					if (!call || !(await retained(call, ctx))) return false;
 					clearTimeout(call.timer);
-					call.timer = setTimeout(close, 18000);
+					call.timer = setTimeout(call.cancel, 18000);
 					return true;
 				},
 				end: async ({ id }, ctx) => {

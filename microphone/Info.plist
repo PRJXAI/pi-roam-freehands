@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>prxjai.voice.microphone</string>
+	<key>CFBundleExecutable</key>
+	<string>prxjai.voice.microphone</string>
+	<key>CFBundleName</key>
+	<string>Freehands Microphone</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Freehands uses your microphone for Live and Record in Pi Roam. Freehands usa il microfono per le chiamate e le registrazioni in Pi Roam.</string>
+</dict>
+</plist>

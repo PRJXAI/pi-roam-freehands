@@ -17,6 +17,7 @@ import {
 	usePopup,
 	useRegistry,
 } from "@earendil-works/pi-roam/v1/web";
+import { HostNeedsSeparateBar } from "@earendil-works/pi-roam/v1/web/chrome";
 import {
 	type Attach,
 	type AttachReport,
@@ -61,7 +62,7 @@ const failures = {
 	unsupported: "callWebrtc",
 } as const;
 
-type Phase = SessionPhase | "ready" | "loading" | "callActive" | "resuming";
+type Phase = SessionPhase | "ready" | "callActive" | "resuming";
 type Problem =
 	| "outputMuted"
 	| "playback"
@@ -218,6 +219,11 @@ export function Live({
 	const part = useRegistry(ComposerParts)?.get("pi.files.attach");
 	const Files = part?.plugin === "files" && part.value.slot === "attach" ? part.value.component : undefined;
 	const [error, setError] = useState<Problem>();
+	const [pair, setPair] = useState("");
+	const app = useRegistry(HostNeedsSeparateBar);
+	// A routing hint, not authorization. The server independently requires
+	// a paired sign-in and the helper checks the foreground Mac app.
+	const mac = app === true && navigator.platform.startsWith("Mac") && window.top === window;
 	const active = useRef<Active | null>(null);
 	const bar = useRef<HTMLFieldSetElement>(null);
 	const back = useRef<HTMLButtonElement>(null);
@@ -298,10 +304,11 @@ export function Live({
 		setError(problem);
 		popup.onOpenChange(true);
 	}
-	function start(target: "live" | "record" | Route) {
+	function start(target: "live" | "record" | Route, event?: MouseEvent) {
 		const note = target === "record";
 		const external = typeof target === "string" ? undefined : target;
 		if (!engine || active.current || chat.pending || offline || document.hidden || !navigator.onLine) return;
+		if (!external && mac && (!event?.isTrusted || !document.hasFocus())) return;
 		if (note && !Files) return raise("noFiles");
 		if (target === "live" && busy(view)) return raise("waitAgent");
 		const service = engine;
@@ -347,6 +354,7 @@ export function Live({
 			setCanReplay(false);
 			setClip(undefined);
 			setFiles(undefined);
+			setPair("");
 			setPhase("ready");
 			setError(problem);
 			popup.onOpenChange(problem !== undefined);
@@ -372,6 +380,7 @@ export function Live({
 					view,
 					sender,
 					engine: service,
+					mac: mac ? setPair : undefined,
 					invoke: overlap,
 					submit: chat.overlap,
 					meter: (level, seconds) => meter.current?.(level, seconds),
@@ -524,7 +533,7 @@ export function Live({
 						title={why ?? `${t("record")} · ${t("noteHelp")}`}
 						aria-description={why ?? t("noteHelp")}
 						disabled={disabled}
-						onClick={() => start("record")}
+						onClick={(e) => start("record", e)}
 					>
 						<Mic />
 					</Control>
@@ -534,7 +543,7 @@ export function Live({
 						title={why ?? `${t("talk")} · ${t("pause")}. ${help}`}
 						aria-description={why ?? help}
 						disabled={disabled}
-						onClick={() => start("live")}
+						onClick={(e) => start("live", e)}
 						onContextMenu={(e) => {
 							e.preventDefault();
 							choose();
@@ -553,7 +562,12 @@ export function Live({
 				<>
 					{record && Files && <Files where={where} report={report} />}
 					<output className={styles.state} data-phase={phase} title={status(phase)}>
-						{phase === "loading" || phase === "resuming" || phase === "transcribing" || phase === "waiting" ? (
+						{pair ? (
+							<strong className={styles.timer}>
+								<span className={styles.hidden}>{t("pair")} </span>
+								{pair}
+							</strong>
+						) : phase === "loading" || phase === "resuming" || phase === "transcribing" || phase === "waiting" ? (
 							<WorkingMark working />
 						) : phase === "review" ? (
 							<Mic />
@@ -594,8 +608,9 @@ export function Live({
 							label={t("resume")}
 							disabled={phase === "resuming"}
 							focusableWhenDisabled
-							onClick={async () => {
+							onClick={async (event) => {
 								const call = active.current;
+								if (call?.local && mac && (!event.isTrusted || !document.hasFocus())) return;
 								if (!call || !call.valid()) return;
 								if (call.local) return call.local.resume();
 								setPhase("resuming");

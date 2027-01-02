@@ -1,6 +1,6 @@
 # Freehands
 
-1.6.0 · For Italian instructions, open **Italiano**.
+1.7.0-rc.1 · For Italian instructions, open **Italiano**.
 
 Two icons inside the message box, beside **Send**, let you speak to the agent in your current session:
 
@@ -31,6 +31,14 @@ node install-speech.mjs
 This explicit step builds the Rust CPU service and downloads NVIDIA Parakeet TDT 0.6B v3 (25 European languages including English and Italian, CC BY 4.0, handy-computer Q8_0 conversion, ~740 MB from Hugging Face). To use your own copy of this exact model, append the absolute GGUF path. The installer verifies SHA-256. See `speech/THIRD-PARTY-NOTICES.md` in the project for sources and licences. Rebuild on updates with calls closed and the plugin disabled, then enable Freehands.
 
 The first local request can take several seconds before the mic opens. The service accepts one local session at a time, resets speech state between calls and exits after ten minutes idle. It uses private pipes, no network listener, telemetry or audio files. Models stay in `~/.local/share/pi-roam-freehands/prxjai.voice.speech/` until removed. A damaged installation stops local speech; it never switches to a remote service. To uninstall, disable the plugin and remove only that service directory.
+
+**Optional native microphone for the Mac app (1.7 preview).** In a trusted checkout of this preview, install the plugin with `pi-roam plugin install .` if you do not already use this checkout. The older v1.6.0 tag below does not include this option. After installing Rust speech, with the Xcode command line tools available and voice calls closed, run `node install-microphone.mjs` at the project root. This builds and locally signs a small Swift/Core Audio companion, `prxjai.voice.microphone`. Installation does not start capture.
+
+1. In the official Pi Roam app on this Mac, click **Live** or **Record**. The first time, compare the six digits beside Send with the Mac prompt. Allow only if you just clicked and the codes match. macOS may also ask for microphone permission. Keep the Pi window in front. Declining stops the attempt; there is no automatic browser retry.
+2. Subsequent clicks from the same paired Pi sign-in use Core Audio instead of WebKit. macOS controls permission and may ask again after changes. Mute, playback and review stop hardware capture. Changing windows, leaving the conversation, typing or losing access ends capture. **Live** sends only recognized words to Pi. **Record** returns the stopped clip to this page for review; upload still needs **Send to Pi**. The helper does not save audio.
+3. Pairing is limited to one Pi server, local origin and owner sign-in. Only a binding hash is stored in `~/.local/share/pi-roam-freehands/prxjai.voice.microphone/paired`. To authorize a new sign-in, close the call and run `node install-microphone.mjs --unpair` first. Use `node install-microphone.mjs --remove` to return to WebKit. Neither command changes macOS permissions.
+
+Browsers and separate provider calls still use their own microphone prompts. Native input requires the Rust service, not MLX.
 
 **Alternative: existing Apple Silicon setup.** Only if the Rust installation is absent, Freehands uses MLX Whisper large-v3-turbo on macOS with Apple Silicon. Use macOS 15+ with `uv` and Homebrew Python 3.12, not Apple language packs, Codex or a voice API. As the account running Pi, run these commands from the checkout root. The last command downloads the [MLX conversion](https://huggingface.co/mlx-community/whisper-large-v3-turbo/tree/a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb) of [OpenAI Whisper](https://github.com/openai/whisper#license). Review its terms separately; Freehands does not redistribute the weights or Python packages.
 

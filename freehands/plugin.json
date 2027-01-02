@@ -2,7 +2,7 @@
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "mauromedda.freehands",
 	"title": "Freehands",
-	"version": "1.6.0",
+	"version": "1.7.0-rc.1",
 	"description": "Local owner: open an existing conversation. Two icons beside Send: Live waveform → Talk to Pi hands-free, sends on pause. Record microphone → review, then send a WAV and transcript. Shared chat; Pi can use tools and incur costs. Optional separate Live call via Codex or a voice API. Local speech requires separate setup: Plugins → Freehands.",
 	"icon": "chat_bubble",
 	"requires": ["pi.transcript", "pi.sessions", "pi.harness", "pi.layout"]

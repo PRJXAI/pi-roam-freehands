@@ -7,7 +7,7 @@ import { AssistantEntry, BACKGROUND_CONTEXT, uuidv7 } from "@earendil-works/pi-r
 import { INPUT_ENTRY } from "@earendil-works/pi-roam/v1/harness";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
-import type { Recognition } from "../freehands/calls.ts";
+import type { Input, Recognition } from "../freehands/calls.ts";
 import { utterance } from "../freehands/microphone.ts";
 import type { Recording } from "../freehands/recording.ts";
 import { type SessionOptions, sessionCall } from "../freehands/session.ts";
@@ -49,11 +49,13 @@ async function browser(
 	t: TestContext,
 	{
 		backend = "rust",
+		mac,
 		record = false,
 		rate = 48000,
 		answer = () => ({ state: "quiet" }),
 	}: {
 		backend?: "rust" | "ready";
+		mac?: SessionOptions["engine"]["capture"];
 		record?: boolean;
 		rate?: number;
 		answer?: (n: number) => Reply | Promise<Reply>;
@@ -102,9 +104,15 @@ async function browser(
 	};
 	Object.assign(globalThis, {
 		AudioContext,
-		document: { hidden: false },
+		document: { hidden: false, hasFocus: () => true },
 		SpeechSynthesisUtterance: SpeechSynthesisUtteranceMock,
-		window: { speechSynthesis, SpeechSynthesisUtterance: SpeechSynthesisUtteranceMock, setTimeout, clearTimeout },
+		window: {
+			addEventListener() {},
+			speechSynthesis,
+			SpeechSynthesisUtterance: SpeechSynthesisUtteranceMock,
+			setTimeout,
+			clearTimeout,
+		},
 	});
 	Object.assign(navigator, { mediaDevices: { getUserMedia: async () => stream } });
 	t.after(() => {
@@ -119,8 +127,10 @@ async function browser(
 	const phases: string[] = [];
 	const failures: string[] = [];
 	const invoke: SessionOptions["invoke"] = async (call) => ({ kind: "done", value: await call(BACKGROUND_CONTEXT) });
-	const engine: Pick<SessionOptions["engine"], "listen" | "feed" | "transcribe"> = {
-		listen: async () => backend,
+	const engine: Pick<SessionOptions["engine"], "listen" | "feed" | "transcribe" | "capture" | "authorize"> = {
+		listen: async () => (mac ? { pair: "" } : backend),
+		capture: mac ?? (async () => null),
+		authorize: async () => !!mac,
 		feed: async ({ id: key, pcm }) => {
 			assert.equal(key, id);
 			feeds.push(pcm);
@@ -143,6 +153,7 @@ async function browser(
 		id,
 		person,
 		view: view(),
+		mac: mac ? () => {} : undefined,
 		engine: engine as SessionOptions["engine"],
 		sender: sender as SessionOptions["sender"],
 		invoke,
@@ -159,7 +170,7 @@ async function browser(
 	});
 	t.after(call.close);
 	await flush();
-	assert.equal(track.enabled, true);
+	assert.equal(track.enabled, !mac);
 	function capture() {
 		const deliver = processor.onaudioprocess!;
 		return (data = new Float32Array(block).fill(0.5)) =>
@@ -545,4 +556,49 @@ it("an actual device mute stops capture; it cannot rearm after playback", async 
 	t.mock.timers.tick(350);
 	assert.deepEqual(b.failures, ["callCapture"]);
 	assert.equal(b.track.readyState, "ended");
+});
+
+it("native mute discards a racing final; replay and resume wait for confirmed device stop", async (t) => {
+	const commands: string[] = [];
+	const blocked = () => Promise.withResolvers<Input>();
+	let reading = blocked();
+	const b = await browser(t, {
+		mac: async ({ action }) => {
+			commands.push(action);
+			if (action === "start") return { state: "started" };
+			if (action === "pause") return { state: "paused" };
+			return reading.promise;
+		},
+	});
+	async function deliver() {
+		const old = reading;
+		reading = blocked();
+		old.resolve({ state: "frame", result: final, level: 0.1, seconds: 0.5 });
+		await flush();
+	}
+	b.call.mute();
+	await deliver();
+	assert.equal(b.phases.at(-1), "muted");
+	assert.equal(b.submits.length, 0);
+	b.call.resume();
+	await flush();
+	await deliver();
+	assert.equal(b.submits.length, 1);
+	assert.equal(b.phases.at(-1), "waiting");
+	b.call.update(exchange());
+	assert.equal(b.phases.at(-1), "speaking");
+	b.spoken[0].onend!(new Event("end") as SpeechSynthesisEvent);
+	t.mock.timers.tick(0);
+	t.mock.timers.tick(350);
+	await flush();
+	assert.equal(b.phases.at(-1), "listening");
+	b.call.replay();
+	assert.equal(b.spoken.length, 1);
+	await deliver();
+	assert.equal(b.spoken.length, 2);
+	assert.deepEqual(commands, ["start", "read", "pause", "start", "read", "start", "read", "pause"]);
+	b.call.close();
+	await flush();
+	assert.equal(b.submits.length, 1);
+	assert.deepEqual(b.failures, []);
 });

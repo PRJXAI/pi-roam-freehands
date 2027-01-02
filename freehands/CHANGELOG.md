@@ -1,5 +1,10 @@
 # Freehands
 
+## [1.7.0-rc.1] - 2027-01-02
+
+- Optional macOS microphone companion for Live and Record. Pair once per owner sign-in in the official app; macOS permission is still required.
+- Capture stops for mute, playback and review. Live feeds the local Rust service without returning raw audio to the page. Browser and external calls keep WebRTC/WebKit capture.
+
 ## [1.6.0] - 2026-12-28
 
 First public source release, under MIT for Freehands’ own code and documentation.
