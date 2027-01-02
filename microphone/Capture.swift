@@ -100,7 +100,7 @@ final class PCM {
       let source = input.floatChannelData, let target = slice.floatChannelData
     else { fail() }
     var offset: AVAudioFrameCount = 0
-    let status = converter.convert(to: output, error: nil) { requested, flag in
+    let status = converter.convert(to: output, error: nil) { [slice] requested, flag in
       let count = min(requested, input.frameLength - offset)
       guard count > 0 else {
         flag.pointee = .noDataNow
